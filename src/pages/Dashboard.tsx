@@ -1,5 +1,6 @@
 import { CalendarDays, Flame, Trophy, Zap } from 'lucide-react';
-import type { CSSProperties, KeyboardEvent } from 'react';
+import type { CSSProperties } from 'react';
+import MuscleBodyMap from '../components/MuscleBodyMap';
 import StatCard from '../components/StatCard';
 import { muscleGroups } from '../data/muscles';
 import { getTopRecord } from '../domain/records';
@@ -15,108 +16,6 @@ type DashboardProps = {
   settings: Settings;
   workouts: WorkoutSession[];
 };
-
-function HumanBodyMap({
-  selectedMuscle,
-  onSelectMuscle
-}: {
-  selectedMuscle: MuscleGroup;
-  onSelectMuscle: (muscle: MuscleGroup) => void;
-}) {
-  const activate = (muscle: MuscleGroup) => {
-    onSelectMuscle(muscle);
-  };
-
-  const keyActivate = (event: KeyboardEvent<SVGGElement>, muscle: MuscleGroup) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      activate(muscle);
-    }
-  };
-
-  return (
-    <svg className="body-map" viewBox="0 0 280 520" role="img" aria-label="Tap a muscle group to start a workout">
-      <defs>
-        <linearGradient id="bodyGlow" x1="0" x2="1" y1="0" y2="1">
-          <stop offset="0%" stopColor="#60a5fa" stopOpacity="0.95" />
-          <stop offset="100%" stopColor="#111827" stopOpacity="0.9" />
-        </linearGradient>
-      </defs>
-      <path
-        className="body-silhouette"
-        d="M140 65c26 0 47 21 47 47 0 20-13 38-31 44l6 31 37 17 25 86 28 124h-49l-27-91-12 58 11 105h-44l-14-98-14 98H59l11-105-12-58-27 91H-18L10 290l25-86 37-17 6-31c-18-6-31-24-31-44 0-26 21-47 47-47h46z"
-      />
-      <circle className="body-head" cx="140" cy="78" r="42" />
-      <g
-        className={selectedMuscle === 'shoulders' ? 'muscle-zone active' : 'muscle-zone'}
-        role="button"
-        tabIndex={0}
-        aria-label="Shoulders"
-        onClick={() => activate('shoulders')}
-        onKeyDown={(event) => keyActivate(event, 'shoulders')}
-      >
-        <ellipse cx="80" cy="190" rx="37" ry="28" />
-        <ellipse cx="200" cy="190" rx="37" ry="28" />
-      </g>
-      <g
-        className={selectedMuscle === 'chest' ? 'muscle-zone active' : 'muscle-zone'}
-        role="button"
-        tabIndex={0}
-        aria-label="Chest"
-        onClick={() => activate('chest')}
-        onKeyDown={(event) => keyActivate(event, 'chest')}
-      >
-        <path d="M94 206c18-18 74-18 92 0l-16 66H110z" />
-      </g>
-      <g
-        className={selectedMuscle === 'back' ? 'muscle-zone active' : 'muscle-zone'}
-        role="button"
-        tabIndex={0}
-        aria-label="Back"
-        onClick={() => activate('back')}
-        onKeyDown={(event) => keyActivate(event, 'back')}
-      >
-        <path d="M68 218c16 8 33 19 47 36l-29 79-33-77z" />
-        <path d="M212 218c-16 8-33 19-47 36l29 79 33-77z" />
-      </g>
-      <g
-        className={selectedMuscle === 'arms' ? 'muscle-zone active' : 'muscle-zone'}
-        role="button"
-        tabIndex={0}
-        aria-label="Arms"
-        onClick={() => activate('arms')}
-        onKeyDown={(event) => keyActivate(event, 'arms')}
-      >
-        <path d="M40 224c20 18 24 48 16 83L36 397H1l18-100z" />
-        <path d="M240 224c-20 18-24 48-16 83l20 90h35l-18-100z" />
-      </g>
-      <g
-        className={selectedMuscle === 'core' ? 'muscle-zone active' : 'muscle-zone'}
-        role="button"
-        tabIndex={0}
-        aria-label="Core"
-        onClick={() => activate('core')}
-        onKeyDown={(event) => keyActivate(event, 'core')}
-      >
-        <rect x="113" y="281" width="54" height="84" rx="20" />
-        <line x1="140" y1="291" x2="140" y2="352" />
-        <line x1="119" y1="315" x2="161" y2="315" />
-        <line x1="119" y1="340" x2="161" y2="340" />
-      </g>
-      <g
-        className={selectedMuscle === 'legs' ? 'muscle-zone active' : 'muscle-zone'}
-        role="button"
-        tabIndex={0}
-        aria-label="Legs"
-        onClick={() => activate('legs')}
-        onKeyDown={(event) => keyActivate(event, 'legs')}
-      >
-        <path d="M90 371h42l-9 123H76z" />
-        <path d="M148 371h42l14 123h-47z" />
-      </g>
-    </svg>
-  );
-}
 
 export default function Dashboard({
   completedThisWeek,
@@ -163,7 +62,7 @@ export default function Dashboard({
             {selectedPlan.label}
           </span>
         </div>
-        <HumanBodyMap selectedMuscle={selectedMuscle} onSelectMuscle={openMuscleWorkout} />
+        <MuscleBodyMap selectedMuscle={selectedMuscle} onSelectMuscle={openMuscleWorkout} />
         <div className="muscle-grid">
           {muscleGroups.map((group) => (
             <button

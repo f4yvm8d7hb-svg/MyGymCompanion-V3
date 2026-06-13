@@ -58,11 +58,16 @@ export default function Workout({
   const plan = getMusclePlan(selectedMuscle);
   const [restTimers, setRestTimers] = useLocalStorage<Record<MuscleGroup, number>>('mgc.restTimers', {
     chest: settings.restTimerSeconds,
-    back: settings.restTimerSeconds,
     shoulders: settings.restTimerSeconds,
-    arms: settings.restTimerSeconds,
-    legs: settings.restTimerSeconds,
-    core: settings.restTimerSeconds
+    biceps: settings.restTimerSeconds,
+    triceps: settings.restTimerSeconds,
+    forearms: settings.restTimerSeconds,
+    abs: settings.restTimerSeconds,
+    obliques: settings.restTimerSeconds,
+    quadriceps: settings.restTimerSeconds,
+    hamstrings: settings.restTimerSeconds,
+    calves: settings.restTimerSeconds,
+    back: settings.restTimerSeconds
   });
   const [timerRunning, setTimerRunning] = useState(false);
   const restRemaining = restTimers[selectedMuscle] ?? settings.restTimerSeconds;

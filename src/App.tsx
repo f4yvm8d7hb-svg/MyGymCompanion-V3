@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
 import Workout from './pages/Workout';
@@ -6,17 +7,32 @@ import Progress from './pages/Progress';
 import Records from './pages/Records';
 import SettingsPage from './pages/Settings';
 import { defaultMetrics, defaultPhotos, defaultRecords, defaultSettings, defaultWorkouts } from './data/defaults';
+import { normalizeMuscleGroup } from './data/muscles';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import type { BodyMetric, MuscleGroup, Page, PersonalRecord, ProgressPhoto, Settings, WorkoutSession } from './types';
 
 export default function App() {
   const [page, setPage] = useState<Page>('dashboard');
-  const [selectedMuscle, setSelectedMuscle] = useLocalStorage<MuscleGroup>('mgc.selectedMuscle', 'chest');
+  const [storedSelectedMuscle, setStoredSelectedMuscle] = useLocalStorage<MuscleGroup | string>('mgc.selectedMuscle', 'chest');
   const [workouts, setWorkouts] = useLocalStorage<WorkoutSession[]>('mgc.workouts', defaultWorkouts);
   const [metrics, setMetrics] = useLocalStorage<BodyMetric[]>('mgc.metrics', defaultMetrics);
   const [photos, setPhotos] = useLocalStorage<ProgressPhoto[]>('mgc.progressPhotos', defaultPhotos);
   const [records, setRecords] = useLocalStorage<PersonalRecord[]>('mgc.strengthRecords', defaultRecords);
   const [settings, setSettings] = useLocalStorage<Settings>('mgc.settings', defaultSettings);
+
+  const selectedMuscle = normalizeMuscleGroup(storedSelectedMuscle);
+  const setSelectedMuscle: Dispatch<SetStateAction<MuscleGroup>> = (value) => {
+    setStoredSelectedMuscle((current) => {
+      const normalized = normalizeMuscleGroup(current);
+      return typeof value === 'function' ? value(normalized) : value;
+    });
+  };
+
+  useEffect(() => {
+    if (storedSelectedMuscle !== selectedMuscle) {
+      setStoredSelectedMuscle(selectedMuscle);
+    }
+  }, [selectedMuscle, setStoredSelectedMuscle, storedSelectedMuscle]);
 
   const completedThisWeek = useMemo(() => workouts.filter((workout) => workout.completed).length, [workouts]);
 

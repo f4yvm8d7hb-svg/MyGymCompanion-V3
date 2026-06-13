@@ -1,6 +1,17 @@
 export type Page = 'dashboard' | 'workout' | 'progress' | 'records' | 'settings';
 
-export type MuscleGroup = 'chest' | 'back' | 'shoulders' | 'arms' | 'legs' | 'core';
+export type MuscleGroup =
+  | 'chest'
+  | 'shoulders'
+  | 'biceps'
+  | 'triceps'
+  | 'forearms'
+  | 'abs'
+  | 'obliques'
+  | 'quadriceps'
+  | 'hamstrings'
+  | 'calves'
+  | 'back';
 
 export type ExerciseSet = {
   id: string;
