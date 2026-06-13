@@ -60,14 +60,18 @@ export default function Workout({
     chest: settings.restTimerSeconds,
     shoulders: settings.restTimerSeconds,
     biceps: settings.restTimerSeconds,
-    triceps: settings.restTimerSeconds,
     forearms: settings.restTimerSeconds,
     abs: settings.restTimerSeconds,
     obliques: settings.restTimerSeconds,
     quadriceps: settings.restTimerSeconds,
+    trapezius: settings.restTimerSeconds,
+    rearDeltoids: settings.restTimerSeconds,
+    triceps: settings.restTimerSeconds,
+    lats: settings.restTimerSeconds,
+    lowerBack: settings.restTimerSeconds,
+    glutes: settings.restTimerSeconds,
     hamstrings: settings.restTimerSeconds,
-    calves: settings.restTimerSeconds,
-    back: settings.restTimerSeconds
+    calves: settings.restTimerSeconds
   });
   const [timerRunning, setTimerRunning] = useState(false);
   const restRemaining = restTimers[selectedMuscle] ?? settings.restTimerSeconds;

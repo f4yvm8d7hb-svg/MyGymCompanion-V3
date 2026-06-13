@@ -9,9 +9,13 @@ export type MuscleGroup =
   | 'abs'
   | 'obliques'
   | 'quadriceps'
+  | 'trapezius'
+  | 'rearDeltoids'
+  | 'lats'
+  | 'lowerBack'
+  | 'glutes'
   | 'hamstrings'
-  | 'calves'
-  | 'back';
+  | 'calves';
 
 export type ExerciseSet = {
   id: string;
