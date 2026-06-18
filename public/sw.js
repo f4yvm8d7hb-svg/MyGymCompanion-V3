@@ -1,11 +1,23 @@
-const CACHE_NAME = 'mygymcompanion-v4';
+const CACHE_NAME = 'mygymcompanion-v5';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
   '/icons/icon.svg',
   '/icons/maskable-icon.svg',
-  '/icons/apple-touch-icon.svg'
+  '/icons/apple-touch-icon.svg',
+  '/assets/muscles-front-back.svg',
+  '/assets/machines/lat-pulldown.jpg',
+  '/assets/machines/seated-cable-row.jpg',
+  '/assets/machines/chest-press.jpg',
+  '/assets/machines/pec-deck.png',
+  '/assets/machines/shoulder-press.jpg',
+  '/assets/machines/biceps-curl.jpg',
+  '/assets/machines/triceps-pushdown.jpg',
+  '/assets/machines/leg-press.jpg',
+  '/assets/machines/leg-extension.jpg',
+  '/assets/machines/leg-curl.jpg',
+  '/assets/machines/calf-raise.jpg'
 ];
 
 self.addEventListener('install', (event) => {

@@ -39,6 +39,8 @@ export type WorkoutSession = {
   durationMinutes: number;
   exercises: Exercise[];
   completed: boolean;
+  guidedStarted?: boolean;
+  currentExerciseIndex?: number;
 };
 
 export type BodyMetric = {

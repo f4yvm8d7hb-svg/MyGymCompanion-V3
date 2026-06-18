@@ -31,6 +31,7 @@
 html {
   min-height: 100%;
   background: var(--bg);
+  scroll-behavior: smooth;
 }
 
 body {
@@ -132,6 +133,11 @@ button {
 .live-workout,
 .goal-panel,
 .body-panel,
+.today-workout-card,
+.workout-launch,
+.target-muscle-strip,
+.next-exercise-card,
+.workout-loading,
 .stat-card,
 .section-block,
 .chart-panel,
@@ -238,15 +244,9 @@ button {
   padding: 16px;
 }
 
-.body-map {
-  width: min(100%, 330px);
-  height: auto;
-  justify-self: center;
-  filter: drop-shadow(0 24px 50px rgba(37, 99, 235, 0.18));
-}
-
 .muscle-atlas {
   display: grid;
+  width: 100%;
   gap: 12px;
   justify-items: center;
 }
@@ -278,49 +278,152 @@ button {
   box-shadow: inset 0 0 0 1px rgba(96, 165, 250, 0.26);
 }
 
-.anatomy-map {
-  max-height: 680px;
+.atlas-viewport {
+  position: relative;
+  width: min(100%, 410px);
+  aspect-ratio: 0.64;
+  overflow: hidden;
+  border: 1px solid rgba(96, 165, 250, 0.2);
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 50% 34%, rgba(37, 99, 235, 0.17), transparent 47%),
+    linear-gradient(180deg, rgba(10, 22, 43, 0.94), rgba(3, 8, 18, 0.98));
+  box-shadow: inset 0 0 60px rgba(2, 6, 23, 0.72), 0 26px 50px rgba(2, 6, 23, 0.38);
+  isolation: isolate;
 }
 
-.anatomy-base {
-  fill: rgba(15, 23, 42, 0.88);
-  stroke: rgba(148, 163, 184, 0.3);
-  stroke-width: 2.2;
+.atlas-source {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  width: auto;
+  max-width: none;
+  height: 100%;
+  filter: saturate(0.68) brightness(0.72) contrast(1.22);
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
-.anatomy-head,
-.anatomy-neck {
-  fill: rgba(30, 41, 59, 0.9);
-  stroke: rgba(148, 163, 184, 0.28);
-  stroke-width: 2;
+.atlas-viewport.front .atlas-source {
+  left: -1%;
 }
 
-.muscle-zone {
+.atlas-viewport.back .atlas-source {
+  top: -4%;
+  right: 3%;
+  height: 108%;
+}
+
+.atlas-tint {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(2, 6, 23, 0.1), transparent 20%, transparent 76%, rgba(2, 6, 23, 0.66)),
+    linear-gradient(90deg, rgba(3, 8, 18, 0.3), transparent 20%, transparent 80%, rgba(3, 8, 18, 0.3));
+  mix-blend-mode: multiply;
+}
+
+.muscle-hotspots {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
+
+.muscle-hotspot {
+  position: absolute;
+  min-width: 34px;
+  min-height: 34px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
   cursor: pointer;
-  fill: rgba(55, 65, 81, 0.88);
-  stroke: rgba(148, 163, 184, 0.34);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2;
-  transition: fill 180ms ease, filter 180ms ease, opacity 180ms ease, stroke 180ms ease, transform 180ms ease;
-  transform-origin: center;
-}
-
-.muscle-zone line {
-  stroke: rgba(219, 234, 254, 0.62);
-  stroke-width: 1.7;
-}
-
-.muscle-zone:hover,
-.muscle-zone.active {
-  fill: rgba(96, 165, 250, 0.9);
-  stroke: white;
   opacity: 1;
-  transform: scale(1.015);
+  transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.anatomy-map .muscle-zone.active {
-  filter: url(#selectedMuscleGlow);
+.muscle-hotspot:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.muscle-hotspot:not(:disabled):hover {
+  border-color: rgba(147, 197, 253, 0.46);
+  background: rgba(59, 130, 246, 0.16);
+}
+
+.muscle-hotspot.active {
+  border-color: rgba(191, 219, 254, 0.72);
+  background: rgba(37, 99, 235, 0.5);
+  box-shadow:
+    0 0 16px rgba(96, 165, 250, 0.98),
+    0 0 34px rgba(37, 99, 235, 0.82),
+    inset 0 0 18px rgba(219, 234, 254, 0.35);
+  animation: muscle-glow 1.8s ease-in-out infinite;
+}
+
+.selected-muscle-label {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid rgba(147, 197, 253, 0.3);
+  border-radius: 14px;
+  background: rgba(2, 6, 23, 0.78);
+  padding: 10px 12px;
+  box-shadow: 0 12px 30px rgba(2, 6, 23, 0.48);
+  backdrop-filter: blur(14px);
+}
+
+.selected-muscle-label span {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 850;
+  text-transform: uppercase;
+}
+
+.selected-muscle-label strong {
+  color: #dbeafe;
+  font-size: 0.9rem;
+}
+
+.muscle-atlas.compact {
+  width: 132px;
+  flex: 0 0 132px;
+}
+
+.muscle-atlas.compact .atlas-viewport {
+  width: 132px;
+  border-radius: 18px;
+}
+
+.muscle-atlas.compact .selected-muscle-label {
+  right: 6px;
+  bottom: 6px;
+  left: 6px;
+  justify-content: center;
+  padding: 7px;
+}
+
+.muscle-atlas.compact .selected-muscle-label span {
+  display: none;
+}
+
+.muscle-atlas.compact .selected-muscle-label strong {
+  font-size: 0.72rem;
+}
+
+.muscle-atlas.compact .muscle-hotspot {
+  min-width: 16px;
+  min-height: 16px;
+  pointer-events: none;
 }
 
 .muscle-grid {
@@ -376,6 +479,108 @@ button {
   padding: 7px 10px;
   font-size: 0.82rem;
   font-weight: 850;
+}
+
+.today-workout-card {
+  display: grid;
+  overflow: hidden;
+}
+
+.today-workout-image {
+  position: relative;
+  height: 150px;
+  overflow: hidden;
+}
+
+.today-workout-image::after,
+.machine-photo::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+  background: linear-gradient(180deg, rgba(2, 6, 23, 0.08), rgba(2, 6, 23, 0.82));
+}
+
+.today-workout-image img,
+.machine-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.today-workout-content {
+  display: grid;
+  gap: 11px;
+  padding: 16px;
+}
+
+.today-workout-content p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.dashboard-progress,
+.workout-progress-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.15);
+}
+
+.dashboard-progress span,
+.workout-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #2563eb, #60a5fa);
+  box-shadow: 0 0 18px rgba(96, 165, 250, 0.58);
+  transition: width 300ms ease;
+}
+
+.dashboard-progress-label,
+.workout-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.dashboard-progress-label strong,
+.workout-progress-meta strong {
+  color: #bfdbfe;
+}
+
+.dashboard-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.dashboard-metrics article {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.68);
+  padding: 13px 10px;
+  color: #93c5fd;
+}
+
+.dashboard-metrics strong {
+  color: var(--ink);
+  font-size: 1.18rem;
+}
+
+.dashboard-metrics span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.69rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .goal-panel {
@@ -458,8 +663,7 @@ button {
 .stat-card small,
 .activity-row span,
 .record-row span,
-.toggle-row small,
-.machine-placeholder span {
+.toggle-row small {
   color: var(--muted);
 }
 
@@ -527,6 +731,131 @@ button {
   align-items: center;
 }
 
+.guided-workout .live-workout {
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.live-workout-copy {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.live-workout-copy > span {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: #bfdbfe;
+  font-size: 0.78rem;
+  font-weight: 850;
+}
+
+.workout-launch {
+  display: grid;
+  gap: 18px;
+  padding: 18px;
+}
+
+.workout-launch h2 {
+  margin: 0;
+  font-size: 1.45rem;
+}
+
+.launch-copy {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.launch-copy p:not(.eyebrow) {
+  margin: 7px 0 0;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.launch-copy > span {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.14);
+  color: #bfdbfe;
+  padding: 8px 10px;
+  font-size: 0.75rem;
+  font-weight: 850;
+}
+
+.workout-launch > .muscle-atlas.compact {
+  width: min(100%, 230px);
+  justify-self: center;
+}
+
+.workout-launch > .muscle-atlas.compact .atlas-viewport {
+  width: min(100%, 230px);
+}
+
+.launch-exercise-list {
+  display: grid;
+  gap: 8px;
+}
+
+.launch-exercise-list > div {
+  display: grid;
+  min-height: 54px;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 16px;
+  background: rgba(2, 6, 23, 0.3);
+  padding: 9px 11px;
+}
+
+.launch-exercise-list span {
+  color: #60a5fa;
+  font-size: 0.75rem;
+  font-weight: 900;
+}
+
+.launch-exercise-list strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 0.86rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.launch-exercise-list small {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.target-muscle-strip {
+  display: flex;
+  min-height: 170px;
+  align-items: center;
+  gap: 16px;
+  overflow: hidden;
+  padding: 12px;
+}
+
+.target-muscle-strip > div:last-child {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+.target-muscle-strip h3 {
+  margin: 0;
+  font-size: 1.18rem;
+}
+
+.target-muscle-strip span {
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
 .muscle-tabs {
   display: grid;
   grid-auto-flow: column;
@@ -583,27 +912,134 @@ button {
   color: #dbeafe;
 }
 
-.machine-placeholder {
-  display: flex;
-  min-height: 86px;
-  align-items: center;
-  gap: 12px;
-  border: 1px solid rgba(96, 165, 250, 0.22);
-  border-radius: 20px;
-  background:
-    linear-gradient(135deg, rgba(59, 130, 246, 0.18), rgba(15, 23, 42, 0.42)),
-    repeating-linear-gradient(45deg, transparent 0 12px, rgba(255, 255, 255, 0.035) 12px 13px);
-  padding: 14px;
-  color: #bfdbfe;
+.guided-exercise-card {
+  scroll-margin-top: calc(12px + var(--safe-top));
 }
 
-.machine-placeholder div {
+.machine-photo {
+  position: relative;
+  height: 140px;
+  overflow: hidden;
+  border: 1px solid rgba(96, 165, 250, 0.22);
+  border-radius: 18px;
+  background: #080d18;
+}
+
+.machine-photo-overlay {
+  position: absolute;
+  right: 12px;
+  bottom: 11px;
+  left: 12px;
+  z-index: 2;
   display: grid;
+  gap: 2px;
+}
+
+.machine-photo-overlay span {
+  color: #bfdbfe;
+  font-size: 0.7rem;
+  font-weight: 850;
+  text-transform: uppercase;
+}
+
+.machine-photo-overlay strong {
+  overflow: hidden;
+  color: white;
+  font-size: 1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.target-tags {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-x: auto;
+  color: #60a5fa;
+  scrollbar-width: none;
+}
+
+.target-tags::-webkit-scrollbar {
+  display: none;
+}
+
+.target-tags span {
+  flex: 0 0 auto;
+  border: 1px solid rgba(96, 165, 250, 0.24);
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.1);
+  color: #bfdbfe;
+  padding: 7px 9px;
+  font-size: 0.73rem;
+  font-weight: 800;
+}
+
+.next-exercise-card {
+  display: grid;
+  min-height: 94px;
+  grid-template-columns: 82px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  overflow: hidden;
+  padding: 10px;
+  transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+
+.next-exercise-card.advancing {
+  border-color: rgba(96, 165, 250, 0.72);
+  box-shadow: 0 0 32px rgba(37, 99, 235, 0.28);
+  transform: translateY(-2px);
+}
+
+.next-exercise-card img {
+  width: 82px;
+  height: 72px;
+  border-radius: 14px;
+  object-fit: cover;
+  filter: brightness(0.78) saturate(0.82);
+}
+
+.next-exercise-card div {
+  display: grid;
+  min-width: 0;
   gap: 3px;
 }
 
-.machine-placeholder strong {
+.next-exercise-card h3 {
+  overflow: hidden;
+  margin: 0;
   color: var(--ink);
+  font-size: 0.95rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.next-exercise-card span {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.next-exercise-card > svg {
+  color: #60a5fa;
+}
+
+.workout-loading {
+  display: grid;
+  min-height: 180px;
+  place-items: center;
+  align-content: center;
+  gap: 10px;
+  color: var(--muted);
+  padding: 24px;
+}
+
+.pulse-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #60a5fa;
+  box-shadow: 0 0 20px #3b82f6;
+  animation: pulse-dot 1s ease-in-out infinite;
 }
 
 .mini-action {
@@ -1022,6 +1458,30 @@ select:focus {
   }
 }
 
+@keyframes muscle-glow {
+  0%,
+  100% {
+    opacity: 0.82;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.82);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1040,6 +1500,15 @@ select:focus {
   .hero-panel {
     grid-template-columns: 1fr auto;
     align-items: end;
+  }
+
+  .today-workout-card {
+    grid-template-columns: minmax(190px, 0.72fr) 1fr;
+  }
+
+  .today-workout-image {
+    height: 100%;
+    min-height: 190px;
   }
 
   .body-panel {
@@ -1072,5 +1541,45 @@ select:focus {
     left: 50%;
     width: min(calc(100% - 48px), 728px);
     transform: translateX(-50%);
+  }
+}
+
+@media (max-width: 380px) {
+  .app-shell {
+    padding-right: calc(12px + var(--safe-right));
+    padding-left: calc(12px + var(--safe-left));
+  }
+
+  .live-workout-copy,
+  .launch-copy {
+    display: grid;
+  }
+
+  .live-workout-copy > span,
+  .launch-copy > span {
+    justify-self: start;
+  }
+
+  .muscle-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .target-muscle-strip {
+    gap: 11px;
+  }
+
+  .muscle-atlas.compact,
+  .muscle-atlas.compact .atlas-viewport {
+    width: 112px;
+  }
+
+  .set-row {
+    grid-template-columns: 42px minmax(68px, 1fr) minmax(78px, 1.1fr);
+    gap: 7px;
+    padding: 8px;
+  }
+
+  .dashboard-metrics article {
+    padding-inline: 8px;
   }
 }

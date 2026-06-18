@@ -1,10 +1,10 @@
 # Anatomy SVG Source
 
-The interactive front/back muscle map is adapted from the open anatomical SVG atlas:
+The front/back muscle map displays this open anatomical SVG atlas directly:
 
 - Title: Muscles front and back.svg
 - Source: https://commons.wikimedia.org/wiki/File:Muscles_front_and_back.svg
 - License: CC BY-SA 4.0
 - Authors/source: OpenStax, Tomas Kebert, umimeto.org
 
-The app uses simplified fitness-app contours derived from this source so each muscle group can be a large, separate, mobile-friendly SVG path.
+MyGymCompanion adds separate transparent, mobile-friendly interaction hotspots above the unmodified anatomical artwork. Selection halos and labels are app UI overlays; the anatomy drawing itself is not redrawn.

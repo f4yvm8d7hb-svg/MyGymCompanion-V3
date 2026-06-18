@@ -34,7 +34,16 @@ export default function App() {
     }
   }, [selectedMuscle, setStoredSelectedMuscle, storedSelectedMuscle]);
 
-  const completedThisWeek = useMemo(() => workouts.filter((workout) => workout.completed).length, [workouts]);
+  const completedThisWeek = useMemo(() => {
+    const now = new Date();
+    const startOfWeek = new Date(now);
+    startOfWeek.setHours(0, 0, 0, 0);
+    startOfWeek.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+
+    return workouts.filter(
+      (workout) => workout.completed && new Date(`${workout.startedAt}T12:00:00`) >= startOfWeek
+    ).length;
+  }, [workouts]);
 
   return (
     <Layout page={page} setPage={setPage} settings={settings}>
