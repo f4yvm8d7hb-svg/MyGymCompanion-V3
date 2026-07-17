@@ -1,4 +1,4 @@
-import { BarChart3, Camera, Clock3, Dumbbell, Plus, Trophy, Upload } from 'lucide-react';
+import { BarChart3, Camera, Clock3, Dumbbell, Plus, Trash2, Trophy, Upload } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { ReactNode } from 'react';
 import { useMemo, useState } from 'react';
@@ -18,6 +18,8 @@ type ProgressProps = {
   workoutHistory: CompletedWorkout[];
 };
 
+type PhotoSlot = 'before' | 'after';
+
 export default function Progress({
   metrics,
   photos,
@@ -31,13 +33,14 @@ export default function Progress({
   const latestMetric = sortedMetrics.length > 0 ? sortedMetrics[sortedMetrics.length - 1] : undefined;
   const [weight, setWeight] = useState(latestMetric?.weight ?? 0);
   const [waist, setWaist] = useState(latestMetric?.waist ?? 0);
-  const [photoLabel, setPhotoLabel] = useState('Monthly Check-in');
   const [selectedExercise, setSelectedExercise] = useState(records[0]?.exercise ?? '');
   const selectedRecord = records.find((record) => record.exercise === selectedExercise) ?? records[0];
   const streak = useMemo(() => getWorkoutStreak(workoutHistory), [workoutHistory]);
   const recentWorkout = workoutHistory[0];
   const consistency = useMemo(() => buildConsistency(workoutHistory), [workoutHistory]);
   const comparison = useMemo(() => getBeforeAfterPhotos(photos), [photos]);
+  const beforePhoto = comparison.before;
+  const afterPhoto = comparison.after?.id === comparison.before?.id ? undefined : comparison.after;
   const reminder = useMemo(() => getMonthlyPhotoReminder(photos), [photos]);
   const weightPoints = useMemo(() => toChartPoints(metrics, 'weight'), [metrics]);
   const waistPoints = useMemo(() => toChartPoints(metrics, 'waist'), [metrics]);
@@ -55,24 +58,44 @@ export default function Progress({
     ]);
   }
 
-  function uploadPhoto(file?: File) {
+  function upsertComparisonPhoto(slot: PhotoSlot, file?: File) {
     if (!file) return;
 
     const reader = new FileReader();
     reader.onload = () => {
       const date = new Date().toISOString().slice(0, 10);
-      setPhotos((current) => [
-        ...current,
-        {
-          id: crypto.randomUUID(),
+      const imageDataUrl = String(reader.result);
+
+      setPhotos((current) => {
+        const currentComparison = getBeforeAfterPhotos(current);
+        const currentBefore = currentComparison.before;
+        const currentAfter =
+          currentComparison.after?.id === currentComparison.before?.id ? undefined : currentComparison.after;
+        const target = slot === 'before' ? currentBefore : currentAfter;
+        const photo: ProgressPhoto = {
+          id: target?.id ?? crypto.randomUUID(),
           date,
           month: date.slice(0, 7),
-          label: photoLabel.trim() || 'Monthly Check-in',
-          imageDataUrl: String(reader.result)
+          label: slot === 'before' ? 'Before' : 'After',
+          imageDataUrl
+        };
+
+        if (target) {
+          return current.map((item) => (item.id === target.id ? photo : item));
         }
-      ]);
+
+        return slot === 'before' ? [photo, ...current] : [...current, photo];
+      });
     };
     reader.readAsDataURL(file);
+  }
+
+  function removeComparisonPhoto(photo: ProgressPhoto | undefined, label: string) {
+    if (!photo) return;
+
+    if (window.confirm(`Remove the ${label.toLowerCase()} progress photo from this device?`)) {
+      setPhotos((current) => current.filter((item) => item.id !== photo.id));
+    }
   }
 
   return (
@@ -89,6 +112,14 @@ export default function Progress({
         </div>
         <span className="mode-pill">{settings.mode === 'professional' ? 'Professional Mode' : 'Simple Mode'}</span>
       </section>
+
+      <BeforeAfterSection
+        afterPhoto={afterPhoto}
+        beforePhoto={beforePhoto}
+        onRemove={removeComparisonPhoto}
+        onUpload={upsertComparisonPhoto}
+        reminderMessage={reminder.message}
+      />
 
       <section className="progress-summary-grid">
         <ProgressMetric icon={<Dumbbell size={18} />} label="Completed Workouts" value={String(workoutHistory.length)} />
@@ -238,32 +269,6 @@ export default function Progress({
               </div>
             )}
           </section>
-
-          <section className="section-block">
-            <div className="section-heading">
-              <div>
-                <p className="eyebrow">Monthly Photo</p>
-                <h3>{reminder.due ? 'Reminder due' : 'Photo saved'}</h3>
-              </div>
-              <Camera size={20} aria-hidden="true" />
-            </div>
-            <p className="muted-copy">{reminder.message}</p>
-            <label>
-              Photo label
-              <input value={photoLabel} onChange={(event) => setPhotoLabel(event.target.value)} />
-            </label>
-            <label className="upload-card">
-              <Upload size={22} aria-hidden="true" />
-              <span>Upload monthly photo</span>
-              <input accept="image/*" capture="environment" onChange={(event) => uploadPhoto(event.target.files?.[0])} type="file" />
-            </label>
-            {(comparison.before || comparison.after) && (
-              <div className="compare-grid">
-                <PhotoFigure label="Before" photo={comparison.before} />
-                <PhotoFigure label="After" photo={comparison.after} />
-              </div>
-            )}
-          </section>
         </>
       )}
     </div>
@@ -298,13 +303,88 @@ function EmptyState({ title, text }: { title: string; text: string }) {
   );
 }
 
-function PhotoFigure({ label, photo }: { label: string; photo?: ProgressPhoto }) {
+function BeforeAfterSection({
+  afterPhoto,
+  beforePhoto,
+  onRemove,
+  onUpload,
+  reminderMessage
+}: {
+  afterPhoto?: ProgressPhoto;
+  beforePhoto?: ProgressPhoto;
+  onRemove: (photo: ProgressPhoto | undefined, label: string) => void;
+  onUpload: (slot: PhotoSlot, file?: File) => void;
+  reminderMessage: string;
+}) {
   return (
-    <figure>
-      {photo ? <img alt={photo.label} src={photo.imageDataUrl} /> : <div className="photo-empty"><Camera size={24} /></div>}
+    <section className="section-block before-after-section">
+      <div className="section-heading">
+        <div>
+          <p className="eyebrow">Before & After</p>
+          <h3>Progress photos</h3>
+        </div>
+        <Camera size={20} aria-hidden="true" />
+      </div>
+      <p className="muted-copy">{reminderMessage}</p>
+      <div className="compare-grid">
+        <ComparisonPhotoCard
+          label="Before"
+          onRemove={() => onRemove(beforePhoto, 'Before')}
+          onUpload={(file) => onUpload('before', file)}
+          photo={beforePhoto}
+        />
+        <ComparisonPhotoCard
+          label="After"
+          onRemove={() => onRemove(afterPhoto, 'After')}
+          onUpload={(file) => onUpload('after', file)}
+          photo={afterPhoto}
+        />
+      </div>
+    </section>
+  );
+}
+
+function ComparisonPhotoCard({
+  label,
+  onRemove,
+  onUpload,
+  photo
+}: {
+  label: string;
+  onRemove: () => void;
+  onUpload: (file?: File) => void;
+  photo?: ProgressPhoto;
+}) {
+  return (
+    <figure className="comparison-photo-card">
+      <div className="photo-frame">
+        {photo ? (
+          <img alt={`${label} progress`} src={photo.imageDataUrl} />
+        ) : (
+          <div className="photo-empty">
+            <Camera size={24} aria-hidden="true" />
+            <span>No photo yet</span>
+          </div>
+        )}
+      </div>
       <figcaption>
-        <strong>{label}</strong>
-        <span>{photo?.date ?? 'No photo yet'}</span>
+        <span>
+          <strong>{label}</strong>
+          <small>{photo?.date ?? 'Add a progress photo'}</small>
+        </span>
+        <div className="photo-actions">
+          <label className="photo-action">
+            <Upload size={15} aria-hidden="true" />
+            {photo ? 'Replace' : 'Add'}
+            <input accept="image/*" capture="environment" onChange={(event) => onUpload(event.target.files?.[0])} type="file" />
+          </label>
+          {photo && (
+            <button className="photo-remove" onClick={onRemove} type="button">
+              <Trash2 size={15} aria-hidden="true" />
+              Remove
+            </button>
+          )}
+        </div>
       </figcaption>
     </figure>
   );

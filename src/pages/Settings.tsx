@@ -21,6 +21,7 @@ import {
 } from '../data/appMetadata';
 import { defaultMetrics, defaultPhotos, defaultRecords, defaultSettings, defaultWorkoutHistory } from '../data/defaults';
 import { paletteDefinitions } from '../data/palettes';
+import { getAvatarLabel } from '../domain/profile';
 import type {
   ActiveWorkout,
   AppMode,
@@ -66,6 +67,7 @@ export default function SettingsPage({
   workoutHistory
 }: SettingsProps) {
   const [profileView, setProfileView] = useState<ProfileView>('profile');
+  const avatarLabel = getAvatarLabel(settings.name);
 
   if (profileView === 'about') {
     return <AboutGymCompanion onBack={() => setProfileView('profile')} />;
@@ -127,13 +129,13 @@ export default function SettingsPage({
     <div className="stack profile-screen">
       <section className="profile-hero section-block">
         <div className="profile-avatar" aria-hidden="true">
-          {settings.name.slice(0, 1).toUpperCase()}
+          {avatarLabel}
         </div>
         <div>
           <p className="eyebrow">Profile</p>
           <h2>{settings.name}</h2>
           <span>
-            {settings.workoutFrequency} · {settings.mode === 'professional' ? 'Professional Mode' : 'Simple Mode'}
+            {settings.workoutFrequency} - {settings.mode === 'professional' ? 'Professional Mode' : 'Simple Mode'}
           </span>
         </div>
       </section>

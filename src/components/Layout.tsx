@@ -1,6 +1,7 @@
 import type { PropsWithChildren } from 'react';
 import BottomNav from './BottomNav';
 import { appMetadata } from '../data/appMetadata';
+import { getAvatarLabel } from '../domain/profile';
 import type { Page, Settings } from '../types';
 
 type LayoutProps = PropsWithChildren<{
@@ -17,6 +18,8 @@ const titles: Record<Page, string> = {
 };
 
 export default function Layout({ children, page, setPage, settings }: LayoutProps) {
+  const avatarLabel = getAvatarLabel(settings.name);
+
   return (
     <div className="app-root" data-mode={settings.mode} data-palette={settings.palette}>
       <div className="app-shell">
@@ -28,7 +31,7 @@ export default function Layout({ children, page, setPage, settings }: LayoutProp
           <div>
             <span className="mode-badge">{settings.mode === 'professional' ? 'Professional Mode' : 'Simple Mode'}</span>
             <button className="avatar" aria-label={`${settings.name} profile`} onClick={() => setPage('settings')} type="button">
-              {settings.name.slice(0, 1).toUpperCase()}
+              {avatarLabel}
             </button>
           </div>
         </header>

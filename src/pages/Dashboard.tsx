@@ -1,14 +1,16 @@
 import { ArrowRight, CalendarDays, Clock3, Dumbbell, Flame, UserCircle } from 'lucide-react';
+import type { Dispatch, SetStateAction } from 'react';
 import MuscleBodyMap from '../components/MuscleBodyMap';
-import { focusGroupById, workoutSequence } from '../data/workoutPlan';
+import { workoutSequence } from '../data/workoutPlan';
 import { getElapsedMinutes, getCurrentGroup, getWorkoutTotals } from '../domain/workout';
-import type { ActiveWorkout, CompletedWorkout, Page, PersonalRecord, Settings } from '../types';
+import type { ActiveWorkout, AppMode, CompletedWorkout, Page, PersonalRecord, Settings } from '../types';
 
 type DashboardProps = {
   activeWorkout: ActiveWorkout | null;
   completedThisWeek: number;
   records: PersonalRecord[];
   settings: Settings;
+  setSettings: Dispatch<SetStateAction<Settings>>;
   setPage: (page: Page) => void;
   startWorkout: () => void;
   streak: number;
@@ -20,6 +22,7 @@ export default function Dashboard({
   completedThisWeek,
   records,
   settings,
+  setSettings,
   setPage,
   startWorkout,
   streak,
@@ -32,6 +35,10 @@ export default function Dashboard({
   const estimatedMinutes = workoutSequence.reduce((sum, group) => sum + group.estimatedMinutes, 0);
   const modeLabel = settings.mode === 'professional' ? 'Professional Mode' : 'Simple Mode';
   const nextSuggested = getNextSuggestedWorkout(lastWorkout);
+
+  function updateMode(mode: AppMode) {
+    setSettings((current) => ({ ...current, mode }));
+  }
 
   return (
     <div className="stack home-screen">
@@ -49,6 +56,30 @@ export default function Dashboard({
           <UserCircle size={26} aria-hidden="true" />
           <span>{modeLabel}</span>
         </button>
+      </section>
+
+      <section className="home-mode-selector" aria-label="Quick training mode">
+        <span>Training Mode</span>
+        <div className="compact-segmented" role="radiogroup" aria-label="Training mode">
+          <button
+            aria-checked={settings.mode === 'simple'}
+            className={settings.mode === 'simple' ? 'active' : ''}
+            onClick={() => updateMode('simple')}
+            role="radio"
+            type="button"
+          >
+            Simple
+          </button>
+          <button
+            aria-checked={settings.mode === 'professional'}
+            className={settings.mode === 'professional' ? 'active' : ''}
+            onClick={() => updateMode('professional')}
+            role="radio"
+            type="button"
+          >
+            Professional
+          </button>
+        </div>
       </section>
 
       <section className="primary-workout-card">

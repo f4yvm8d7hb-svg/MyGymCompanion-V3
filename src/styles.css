@@ -304,6 +304,9 @@ button {
 .profile-link-row,
 .nav-item,
 .map-view-toggle button,
+.compact-segmented button,
+.photo-action,
+.photo-remove,
 .sequence-row,
 .mode-card,
 .palette-card {
@@ -419,9 +422,57 @@ summary:focus-visible {
   background: linear-gradient(90deg, var(--accent-secondary), var(--accent-primary));
 }
 
+.home-mode-selector {
+  display: flex;
+  min-height: 58px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--surface-primary) 62%, transparent);
+  padding: 8px 10px 8px 14px;
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.07);
+}
+
+.home-mode-selector > span {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 850;
+}
+
+.compact-segmented {
+  display: inline-grid;
+  min-width: 172px;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--background-primary) 62%, transparent);
+  padding: 4px;
+}
+
+.compact-segmented button {
+  min-height: 34px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 0.76rem;
+  font-weight: 900;
+}
+
+.compact-segmented button.active {
+  background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+  color: var(--background-primary);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--accent-primary) 16%, transparent);
+}
+
 .home-map-preview {
   justify-self: center;
-  width: min(100%, 250px);
+  width: min(100%, 300px);
 }
 
 .weekly-overview .section-heading span {
@@ -505,102 +556,127 @@ summary:focus-visible {
 
 .atlas-viewport {
   position: relative;
-  width: min(100%, 330px);
+  display: grid;
+  width: min(100%, 300px);
+  height: clamp(420px, 62vh, 520px);
+  place-items: center;
   margin: 0 auto;
   overflow: hidden;
   border: 1px solid var(--border-subtle);
   border-radius: 28px;
-  background: color-mix(in srgb, var(--background-primary) 62%, var(--surface-secondary));
-  aspect-ratio: 0.68;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--surface-secondary) 62%, transparent), transparent 48%),
+    color-mix(in srgb, var(--background-primary) 72%, var(--surface-secondary));
 }
 
 .muscle-atlas.compact .atlas-viewport {
-  width: min(100%, 220px);
-  border-radius: 22px;
+  width: min(100%, 260px);
+  height: clamp(300px, 42vh, 380px);
+  border-radius: 24px;
 }
 
-.atlas-source {
-  position: absolute;
-  top: 4%;
-  width: 142%;
-  max-width: none;
-  height: 92%;
-  object-fit: contain;
-  opacity: 0.78;
-  filter: grayscale(0.86) contrast(0.82) brightness(0.72);
+.anatomy-svg {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.atlas-viewport.front .atlas-source {
-  left: -43%;
+.body-silhouette {
+  fill: color-mix(in srgb, var(--surface-elevated) 72%, var(--background-primary));
+  stroke: color-mix(in srgb, var(--text-muted) 34%, transparent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
 }
 
-.atlas-viewport.back .atlas-source {
-  right: -43%;
+.body-inner {
+  fill: color-mix(in srgb, var(--surface-secondary) 46%, transparent);
+  opacity: 0.68;
 }
 
-.atlas-tint {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--background-primary) 38%, transparent) 100%),
-    color-mix(in srgb, var(--surface-primary) 12%, transparent);
-  mix-blend-mode: multiply;
+.body-face-plane {
+  fill: color-mix(in srgb, var(--surface-primary) 64%, var(--background-primary));
+  stroke: color-mix(in srgb, var(--text-muted) 26%, transparent);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
 }
 
-.muscle-hotspots {
-  position: absolute;
-  inset: 0;
+.body-detail-lines path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--text-muted) 36%, transparent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
 }
 
-.muscle-hotspot {
-  position: absolute;
-  display: grid;
-  place-items: center;
-  border: 1px solid transparent;
-  border-radius: 999px;
+.muscle-region {
   cursor: pointer;
-  color: var(--background-primary);
-  opacity: 0.95;
+  outline: none;
 }
 
-.muscle-hotspot.future {
-  background: var(--muscle-future);
-  opacity: 0.22;
+.muscle-region path {
+  stroke: color-mix(in srgb, var(--text-primary) 18%, transparent);
+  stroke-width: 1;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    fill 180ms ease,
+    opacity 180ms ease,
+    stroke 180ms ease,
+    transform 180ms ease,
+    filter 180ms ease;
+  vector-effect: non-scaling-stroke;
+}
+
+.muscle-region.future {
   cursor: not-allowed;
 }
 
-.muscle-hotspot.available {
-  background: color-mix(in srgb, var(--accent-secondary) 38%, transparent);
-  border-color: color-mix(in srgb, var(--accent-secondary) 42%, transparent);
+.muscle-region.future path {
+  fill: var(--muscle-future);
+  opacity: 0.28;
 }
 
-.muscle-hotspot.current {
-  background: var(--muscle-current);
-  border-color: var(--accent-primary);
-  box-shadow:
-    0 0 0 5px color-mix(in srgb, var(--accent-primary) 12%, transparent),
-    0 0 28px color-mix(in srgb, var(--accent-primary) 34%, transparent);
+.muscle-region.available path {
+  fill: color-mix(in srgb, var(--accent-secondary) 46%, var(--muscle-future));
+  opacity: 0.58;
 }
 
-.muscle-hotspot.completed {
-  background: var(--muscle-completed);
-  border-color: color-mix(in srgb, var(--muscle-completed) 80%, white);
+.muscle-region.current path {
+  fill: var(--muscle-current);
+  opacity: 0.9;
+  stroke: color-mix(in srgb, var(--accent-primary) 82%, white);
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--accent-primary) 34%, transparent));
 }
 
-.muscle-hotspot.skipped {
-  background: color-mix(in srgb, var(--warning) 40%, transparent);
-  border-color: color-mix(in srgb, var(--warning) 50%, transparent);
+.muscle-region.completed path {
+  fill: var(--muscle-completed);
+  opacity: 0.82;
+  stroke: color-mix(in srgb, var(--muscle-completed) 72%, white);
 }
 
-.muscle-hotspot.selected {
-  transform-origin: center;
+.muscle-region.skipped path {
+  fill: color-mix(in srgb, var(--warning) 58%, var(--muscle-future));
+  opacity: 0.72;
+}
+
+.muscle-region.selected path {
+  stroke-width: 1.75;
+}
+
+.muscle-region:not(.future):focus-visible path,
+.muscle-region:not(.future):hover path {
+  transform: scale(1.015);
+  stroke: var(--accent-primary);
 }
 
 .selected-muscle-label {
   position: absolute;
-  right: 12px;
-  bottom: 12px;
+  right: 10px;
+  top: 10px;
   left: 12px;
   display: grid;
   gap: 2px;
@@ -611,6 +687,10 @@ summary:focus-visible {
   text-align: left;
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
+}
+
+.selected-muscle-label.current {
+  border-color: color-mix(in srgb, var(--accent-primary) 42%, transparent);
 }
 
 .selected-muscle-label strong {
@@ -1187,37 +1267,94 @@ select option {
   gap: 10px;
 }
 
-.compare-grid figure {
+.comparison-photo-card {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
   margin: 0;
 }
 
-.compare-grid img,
+.photo-frame,
+.photo-frame img,
 .photo-empty {
   width: 100%;
   aspect-ratio: 3 / 4;
+}
+
+.photo-frame {
+  overflow: hidden;
   border: 1px solid var(--border-subtle);
   border-radius: 18px;
   background: color-mix(in srgb, var(--surface-secondary) 48%, transparent);
+}
+
+.photo-frame img {
+  display: block;
   object-fit: cover;
 }
 
 .photo-empty {
   display: grid;
+  gap: 8px;
   place-items: center;
   color: var(--text-muted);
+  padding: 14px;
+  text-align: center;
 }
 
-.compare-grid figcaption {
+.photo-empty span {
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.comparison-photo-card figcaption {
+  display: grid;
+  gap: 8px;
+}
+
+.comparison-photo-card figcaption > span {
   display: grid;
   gap: 2px;
 }
 
-.compare-grid figcaption span {
+.comparison-photo-card figcaption small {
   color: var(--text-muted);
   font-size: 0.78rem;
+}
+
+.photo-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 7px;
+}
+
+.photo-action,
+.photo-remove {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-secondary) 58%, transparent);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 0.76rem;
+  font-weight: 850;
+}
+
+.photo-action input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.photo-remove {
+  border-color: color-mix(in srgb, var(--danger) 34%, transparent);
+  color: color-mix(in srgb, var(--danger) 82%, var(--text-primary));
 }
 
 .profile-hero {
@@ -1498,7 +1635,7 @@ select option {
   }
 
   .primary-workout-card {
-    grid-template-columns: minmax(0, 1fr) 250px;
+    grid-template-columns: minmax(0, 1fr) 300px;
     align-items: center;
   }
 

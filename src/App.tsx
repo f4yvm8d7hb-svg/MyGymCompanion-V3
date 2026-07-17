@@ -82,6 +82,7 @@ export default function App() {
           completedThisWeek={completedThisWeek}
           records={records}
           settings={settings}
+          setSettings={setSettings}
           setPage={setPage}
           startWorkout={startWorkout}
           streak={streak}
