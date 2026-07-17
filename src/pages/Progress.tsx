@@ -1,45 +1,56 @@
-import { Bell, Camera, Plus, Ruler, Scale, Upload } from 'lucide-react';
+import { BarChart3, Camera, Clock3, Dumbbell, Plus, Trophy, Upload } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
+import type { ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import MiniLineChart from '../components/MiniLineChart';
-import {
-  getBeforeAfterPhotos,
-  getMonthlyPhotoReminder,
-  sortMetrics,
-  toChartPoints
-} from '../domain/progress';
-import type { BodyMetric, ProgressPhoto, Settings } from '../types';
+import { getBeforeAfterPhotos, getMonthlyPhotoReminder, sortMetrics, toChartPoints } from '../domain/progress';
+import { toStrengthChartPoints, toVolumeChartPoints } from '../domain/records';
+import { getWorkoutStreak } from '../domain/workout';
+import type { BodyMetric, CompletedWorkout, PersonalRecord, ProgressPhoto, Settings } from '../types';
 
 type ProgressProps = {
   metrics: BodyMetric[];
   photos: ProgressPhoto[];
+  records: PersonalRecord[];
   setMetrics: Dispatch<SetStateAction<BodyMetric[]>>;
   setPhotos: Dispatch<SetStateAction<ProgressPhoto[]>>;
   settings: Settings;
+  workoutHistory: CompletedWorkout[];
 };
 
-export default function Progress({ metrics, photos, setMetrics, setPhotos, settings }: ProgressProps) {
+export default function Progress({
+  metrics,
+  photos,
+  records,
+  setMetrics,
+  setPhotos,
+  settings,
+  workoutHistory
+}: ProgressProps) {
   const sortedMetrics = sortMetrics(metrics);
-  const latest = sortedMetrics.length > 0 ? sortedMetrics[sortedMetrics.length - 1] : undefined;
-  const [weight, setWeight] = useState(latest?.weight ?? 80);
-  const [waist, setWaist] = useState(latest?.waist ?? 85);
-  const [bodyFat, setBodyFat] = useState(latest?.bodyFat ?? 15);
+  const latestMetric = sortedMetrics.length > 0 ? sortedMetrics[sortedMetrics.length - 1] : undefined;
+  const [weight, setWeight] = useState(latestMetric?.weight ?? 0);
+  const [waist, setWaist] = useState(latestMetric?.waist ?? 0);
   const [photoLabel, setPhotoLabel] = useState('Monthly Check-in');
-
+  const [selectedExercise, setSelectedExercise] = useState(records[0]?.exercise ?? '');
+  const selectedRecord = records.find((record) => record.exercise === selectedExercise) ?? records[0];
+  const streak = useMemo(() => getWorkoutStreak(workoutHistory), [workoutHistory]);
+  const recentWorkout = workoutHistory[0];
+  const consistency = useMemo(() => buildConsistency(workoutHistory), [workoutHistory]);
+  const comparison = useMemo(() => getBeforeAfterPhotos(photos), [photos]);
+  const reminder = useMemo(() => getMonthlyPhotoReminder(photos), [photos]);
   const weightPoints = useMemo(() => toChartPoints(metrics, 'weight'), [metrics]);
   const waistPoints = useMemo(() => toChartPoints(metrics, 'waist'), [metrics]);
-  const reminder = useMemo(() => getMonthlyPhotoReminder(photos), [photos]);
-  const comparison = useMemo(() => getBeforeAfterPhotos(photos), [photos]);
 
   function addMetric() {
+    if (!weight) return;
     setMetrics((current) => [
       ...current,
       {
         id: crypto.randomUUID(),
         date: new Date().toISOString().slice(0, 10),
         weight,
-        waist,
-        bodyFat
+        waist: waist || undefined
       }
     ]);
   }
@@ -50,133 +61,272 @@ export default function Progress({ metrics, photos, setMetrics, setPhotos, setti
     const reader = new FileReader();
     reader.onload = () => {
       const date = new Date().toISOString().slice(0, 10);
-      const photo: ProgressPhoto = {
-        id: crypto.randomUUID(),
-        date,
-        month: date.slice(0, 7),
-        label: photoLabel.trim() || 'Monthly Check-in',
-        imageDataUrl: String(reader.result)
-      };
-      setPhotos((current) => [...current, photo]);
+      setPhotos((current) => [
+        ...current,
+        {
+          id: crypto.randomUUID(),
+          date,
+          month: date.slice(0, 7),
+          label: photoLabel.trim() || 'Monthly Check-in',
+          imageDataUrl: String(reader.result)
+        }
+      ]);
     };
     reader.readAsDataURL(file);
   }
 
   return (
-    <div className="stack">
-      <section className="section-block">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">Body Progress</p>
-            <h2>Measurements</h2>
-          </div>
-          <Scale size={22} />
-        </div>
-        <div className="input-row">
-          <label>
-            Weight ({settings.unit})
-            <input type="number" value={weight} onChange={(event) => setWeight(Number(event.target.value))} />
-          </label>
-          <label>
-            Waist
-            <input type="number" value={waist} onChange={(event) => setWaist(Number(event.target.value))} />
-          </label>
-        </div>
-        <label>
-          Body fat %
-          <input type="number" value={bodyFat} onChange={(event) => setBodyFat(Number(event.target.value))} />
-        </label>
-        <button className="primary-action wide" onClick={addMetric} type="button">
-          <Plus size={18} />
-          Save Check-in
-        </button>
-      </section>
-
-      <section className={reminder.due ? 'reminder-card due' : 'reminder-card'}>
-        <Bell size={20} />
+    <div className="stack progress-screen">
+      <section className="progress-hero section-block">
         <div>
-          <strong>Monthly Photo Reminder</strong>
-          <span>{reminder.message}</span>
+          <p className="eyebrow">Progress</p>
+          <h2>{settings.mode === 'professional' ? 'Training analytics' : 'Workout consistency'}</h2>
+          <p>
+            {settings.mode === 'professional'
+              ? 'Strength charts appear after you complete Professional Mode sets with weight.'
+              : 'Simple Mode keeps progress focused on completed sessions, streaks, and workout history.'}
+          </p>
         </div>
+        <span className="mode-pill">{settings.mode === 'professional' ? 'Professional Mode' : 'Simple Mode'}</span>
       </section>
 
-      <section className="progress-chart-grid">
-        <MiniLineChart label="Body Weight" points={weightPoints} suffix={` ${settings.unit}`} />
-        <MiniLineChart label="Waist" points={waistPoints} suffix=" cm" />
+      <section className="progress-summary-grid">
+        <ProgressMetric icon={<Dumbbell size={18} />} label="Completed Workouts" value={String(workoutHistory.length)} />
+        <ProgressMetric icon={<Clock3 size={18} />} label="Recent Duration" value={recentWorkout ? `${recentWorkout.durationMinutes} min` : '-'} />
+        <ProgressMetric icon={<BarChart3 size={18} />} label="Current Streak" value={String(streak)} />
       </section>
 
       <section className="section-block">
         <div className="section-heading">
           <div>
-            <p className="eyebrow">Photos</p>
-            <h3>Monthly Upload</h3>
+            <p className="eyebrow">Consistency</p>
+            <h3>Last four weeks</h3>
           </div>
-          <Camera size={21} />
+          <span>{consistency.reduce((sum, week) => sum + week.count, 0)} sessions</span>
         </div>
-        <label>
-          Photo label
-          <input value={photoLabel} onChange={(event) => setPhotoLabel(event.target.value)} />
-        </label>
-        <label className="upload-card">
-          <Upload size={22} />
-          <span>Upload monthly photo</span>
-          <input accept="image/*" capture="environment" onChange={(event) => uploadPhoto(event.target.files?.[0])} type="file" />
-        </label>
-      </section>
-
-      <section className="section-block">
-        <div className="section-heading">
-          <h3>Before / After</h3>
-          <span>{photos.length} photos</span>
-        </div>
-        <div className="compare-grid">
-          <figure>
-            {comparison.before ? <img alt={comparison.before.label} src={comparison.before.imageDataUrl} /> : <PhotoEmpty />}
-            <figcaption>
-              <strong>Before</strong>
-              <span>{comparison.before?.date ?? 'No photo yet'}</span>
-            </figcaption>
-          </figure>
-          <figure>
-            {comparison.after ? <img alt={comparison.after.label} src={comparison.after.imageDataUrl} /> : <PhotoEmpty />}
-            <figcaption>
-              <strong>After</strong>
-              <span>{comparison.after?.date ?? 'No photo yet'}</span>
-            </figcaption>
-          </figure>
+        <div className="consistency-chart">
+          {consistency.map((week) => (
+            <article key={week.label}>
+              <div>
+                <span style={{ height: `${Math.max(10, week.count * 32)}px` }} />
+              </div>
+              <strong>{week.count}</strong>
+              <small>{week.label}</small>
+            </article>
+          ))}
         </div>
       </section>
 
       <section className="section-block">
         <div className="section-heading">
-          <h3>Body History</h3>
-          <Ruler size={20} />
+          <div>
+            <p className="eyebrow">Workout History</p>
+            <h3>Recent sessions</h3>
+          </div>
         </div>
-        <div className="activity-list">
-          {sortedMetrics
-            .reverse()
-            .map((metric) => (
-              <article className="activity-row metric-row" key={metric.id}>
+        {workoutHistory.length === 0 ? (
+          <EmptyState
+            title="No completed workouts yet"
+            text="Finish a guided workout and the summary will appear here."
+          />
+        ) : (
+          <div className="history-list">
+            {workoutHistory.slice(0, 8).map((workout) => (
+              <article className="history-card" key={workout.id}>
                 <div>
-                  <strong>
-                    {metric.weight} {settings.unit}
-                  </strong>
-                  <span>{metric.date}</span>
+                  <strong>{workout.title}</strong>
+                  <span>{new Date(workout.completedAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
                 </div>
-                <span>{typeof metric.waist === 'number' ? `${metric.waist} cm waist` : 'No waist'}</span>
-                <span>{typeof metric.bodyFat === 'number' ? `${metric.bodyFat}% fat` : 'No body fat'}</span>
+                <dl>
+                  <div>
+                    <dt>Groups</dt>
+                    <dd>{workout.summary.muscleGroupsCompleted}</dd>
+                  </div>
+                  <div>
+                    <dt>Sets</dt>
+                    <dd>{workout.summary.totalSets}</dd>
+                  </div>
+                  <div>
+                    <dt>Reps</dt>
+                    <dd>{workout.summary.totalReps}</dd>
+                  </div>
+                  <div>
+                    <dt>Time</dt>
+                    <dd>{workout.durationMinutes}m</dd>
+                  </div>
+                </dl>
               </article>
             ))}
-        </div>
+          </div>
+        )}
       </section>
+
+      {settings.mode === 'professional' && (
+        <>
+          <section className="section-block">
+            <div className="section-heading">
+              <div>
+                <p className="eyebrow">Strength Progress</p>
+                <h3>Exercise records</h3>
+              </div>
+              <Trophy size={20} aria-hidden="true" />
+            </div>
+            {records.length === 0 ? (
+              <EmptyState
+                title="No strength records yet"
+                text="Complete a Professional Mode workout with weights and your records will appear here."
+              />
+            ) : (
+              <>
+                <label>
+                  Exercise
+                  <select value={selectedRecord?.exercise ?? ''} onChange={(event) => setSelectedExercise(event.target.value)}>
+                    {records.map((record) => (
+                      <option key={record.id} value={record.exercise}>
+                        {record.exercise}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {selectedRecord && (
+                  <>
+                    <section className="record-summary-grid">
+                      <RecordStat label="Current" value={`${selectedRecord.currentWeight} ${settings.unit}`} />
+                      <RecordStat label="Previous" value={`${selectedRecord.previousWeight || '-'} ${settings.unit}`} />
+                      <RecordStat label="Best" value={`${selectedRecord.bestWeight} ${settings.unit}`} />
+                      <RecordStat label="Achieved" value={selectedRecord.dateAchieved} />
+                    </section>
+                    <div className="progress-chart-grid">
+                      <MiniLineChart
+                        label="Weight"
+                        points={toStrengthChartPoints(selectedRecord)}
+                        suffix={` ${settings.unit}`}
+                      />
+                      <MiniLineChart label="Volume" points={toVolumeChartPoints(selectedRecord)} />
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+          </section>
+
+          <section className="section-block">
+            <div className="section-heading">
+              <div>
+                <p className="eyebrow">Body Check-in</p>
+                <h3>Optional measurements</h3>
+              </div>
+            </div>
+            <div className="input-row">
+              <label>
+                Body weight ({settings.unit})
+                <input type="number" value={weight} onChange={(event) => setWeight(Number(event.target.value))} />
+              </label>
+              <label>
+                Waist (cm)
+                <input type="number" value={waist} onChange={(event) => setWaist(Number(event.target.value))} />
+              </label>
+            </div>
+            <button className="secondary-action wide" onClick={addMetric} type="button">
+              <Plus size={18} aria-hidden="true" />
+              Save Check-in
+            </button>
+            {metrics.length > 0 && (
+              <div className="progress-chart-grid">
+                <MiniLineChart label="Body Weight" points={weightPoints} suffix={` ${settings.unit}`} />
+                <MiniLineChart label="Waist" points={waistPoints} suffix=" cm" />
+              </div>
+            )}
+          </section>
+
+          <section className="section-block">
+            <div className="section-heading">
+              <div>
+                <p className="eyebrow">Monthly Photo</p>
+                <h3>{reminder.due ? 'Reminder due' : 'Photo saved'}</h3>
+              </div>
+              <Camera size={20} aria-hidden="true" />
+            </div>
+            <p className="muted-copy">{reminder.message}</p>
+            <label>
+              Photo label
+              <input value={photoLabel} onChange={(event) => setPhotoLabel(event.target.value)} />
+            </label>
+            <label className="upload-card">
+              <Upload size={22} aria-hidden="true" />
+              <span>Upload monthly photo</span>
+              <input accept="image/*" capture="environment" onChange={(event) => uploadPhoto(event.target.files?.[0])} type="file" />
+            </label>
+            {(comparison.before || comparison.after) && (
+              <div className="compare-grid">
+                <PhotoFigure label="Before" photo={comparison.before} />
+                <PhotoFigure label="After" photo={comparison.after} />
+              </div>
+            )}
+          </section>
+        </>
+      )}
     </div>
   );
 }
 
-function PhotoEmpty() {
+function ProgressMetric({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return (
-    <div className="photo-empty">
-      <Camera size={24} />
+    <article className="progress-metric">
+      {icon}
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </article>
+  );
+}
+
+function RecordStat({ label, value }: { label: string; value: string }) {
+  return (
+    <section className="record-stat">
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </section>
+  );
+}
+
+function EmptyState({ title, text }: { title: string; text: string }) {
+  return (
+    <div className="empty-state">
+      <strong>{title}</strong>
+      <p>{text}</p>
     </div>
   );
+}
+
+function PhotoFigure({ label, photo }: { label: string; photo?: ProgressPhoto }) {
+  return (
+    <figure>
+      {photo ? <img alt={photo.label} src={photo.imageDataUrl} /> : <div className="photo-empty"><Camera size={24} /></div>}
+      <figcaption>
+        <strong>{label}</strong>
+        <span>{photo?.date ?? 'No photo yet'}</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+function buildConsistency(history: CompletedWorkout[]) {
+  const now = new Date();
+
+  return Array.from({ length: 4 }, (_, index) => {
+    const weekStart = new Date(now);
+    weekStart.setHours(0, 0, 0, 0);
+    weekStart.setDate(now.getDate() - ((now.getDay() + 6) % 7) - (3 - index) * 7);
+
+    const weekEnd = new Date(weekStart);
+    weekEnd.setDate(weekStart.getDate() + 7);
+
+    return {
+      label: index === 3 ? 'This week' : `${weekStart.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}`,
+      count: history.filter((workout) => {
+        const completed = new Date(workout.completedAt);
+        return completed >= weekStart && completed < weekEnd;
+      }).length
+    };
+  });
 }

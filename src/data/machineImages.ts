@@ -1,8 +1,8 @@
-import type { MuscleGroup } from '../types';
+import type { FocusGroupId, MuscleGroup } from '../types';
 
 const machineImageRoot = '/assets/machines';
 
-export function getMachineImage(exerciseName: string, machine = '', primaryMuscle?: MuscleGroup) {
+export function getMachineImage(exerciseName: string, machine = '', primaryMuscle?: MuscleGroup | FocusGroupId) {
   const searchable = `${exerciseName} ${machine}`.toLowerCase();
 
   if (searchable.includes('lat') || searchable.includes('pulldown')) {
@@ -43,7 +43,7 @@ export function getMachineImage(exerciseName: string, machine = '', primaryMuscl
     return `${machineImageRoot}/leg-press.jpg`;
   }
 
-  const muscleFallbacks: Partial<Record<MuscleGroup, string>> = {
+  const muscleFallbacks: Partial<Record<MuscleGroup | FocusGroupId, string>> = {
     chest: 'chest-press.jpg',
     shoulders: 'shoulder-press.jpg',
     biceps: 'biceps-curl.jpg',
@@ -58,7 +58,11 @@ export function getMachineImage(exerciseName: string, machine = '', primaryMuscl
     lats: 'lat-pulldown.jpg',
     lowerBack: 'seated-cable-row.jpg',
     glutes: 'leg-press.jpg',
-    hamstrings: 'leg-curl.jpg'
+    hamstrings: 'leg-curl.jpg',
+    legs: 'leg-press.jpg',
+    back: 'lat-pulldown.jpg',
+    arms: 'biceps-curl.jpg',
+    core: 'triceps-pushdown.jpg'
   };
 
   return `${machineImageRoot}/${(primaryMuscle && muscleFallbacks[primaryMuscle]) || 'chest-press.jpg'}`;

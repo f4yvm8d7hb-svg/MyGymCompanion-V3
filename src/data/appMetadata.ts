@@ -13,5 +13,5 @@ export const appMetadata = {
 } as const;
 
 export const formattedVersion = `Version ${appMetadata.appVersion}`;
-export const copyrightText = `© ${appMetadata.copyrightYear} ${appMetadata.developerName}. All rights reserved.`;
+export const copyrightText = `\u00A9 ${appMetadata.copyrightYear} ${appMetadata.developerName}. All rights reserved.`;
 export const designedAndDevelopedText = `Designed and developed in the ${appMetadata.developmentLocation}.`;

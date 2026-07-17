@@ -1,494 +1,699 @@
-import { ArrowRight, Check, ChevronUp, Pause, Play, Plus, RotateCcw, Target } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Clock3,
+  Info,
+  Pause,
+  Play,
+  SkipForward,
+  TimerReset,
+  Trophy,
+  Undo2
+} from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import MuscleBodyMap from '../components/MuscleBodyMap';
-import { getExerciseTargets, getMachineImage } from '../data/machineImages';
-import { getMusclePlan, muscleGroups } from '../data/muscles';
-import { upsertStrengthRecord } from '../domain/records';
-import { useLocalStorage } from '../hooks/useLocalStorage';
-import type { Exercise, ExerciseSet, MuscleGroup, PersonalRecord, Settings, WorkoutSession } from '../types';
+import { getMachineImage } from '../data/machineImages';
+import { workoutSequence } from '../data/workoutPlan';
+import {
+  completeMuscleGroup,
+  completeSetInWorkout,
+  finishActiveWorkout,
+  getCurrentGroup,
+  getElapsedMinutes,
+  getExercise,
+  getGroup,
+  getNextIncompleteExercise,
+  getRestTimerRemaining,
+  getWorkoutTotals,
+  pauseRestTimer,
+  resetRestTimer,
+  startRestTimer,
+  undoLastSetInWorkout,
+  updateSetDraftInWorkout
+} from '../domain/workout';
+import { getPreviousResult } from '../domain/records';
+import type {
+  ActiveWorkout,
+  CompletedWorkout,
+  FocusGroupId,
+  Page,
+  PersonalRecord,
+  Settings,
+  WorkoutExercise,
+  WorkoutMuscleGroup
+} from '../types';
 
 type WorkoutProps = {
-  selectedMuscle: MuscleGroup;
-  setSelectedMuscle: Dispatch<SetStateAction<MuscleGroup>>;
+  activeWorkout: ActiveWorkout | null;
+  records: PersonalRecord[];
   settings: Settings;
-  workouts: WorkoutSession[];
-  setWorkouts: Dispatch<SetStateAction<WorkoutSession[]>>;
+  setActiveWorkout: Dispatch<SetStateAction<ActiveWorkout | null>>;
+  setPage: (page: Page) => void;
   setRecords: Dispatch<SetStateAction<PersonalRecord[]>>;
+  setWorkoutHistory: Dispatch<SetStateAction<CompletedWorkout[]>>;
+  startWorkout: () => void;
 };
 
-const createId = () => crypto.randomUUID();
-
-function buildExercise(template: ReturnType<typeof getMusclePlan>['exercises'][number]): Exercise {
-  return {
-    id: createId(),
-    name: template.name,
-    machine: template.machine,
-    sets: Array.from({ length: template.sets }, () => ({
-      id: createId(),
-      weight: template.startWeight,
-      reps: template.reps,
-      done: false
-    }))
-  };
-}
-
-function buildSession(muscle: MuscleGroup): WorkoutSession {
-  const plan = getMusclePlan(muscle);
-
-  return {
-    id: createId(),
-    title: `${plan.label} Focus`,
-    muscleGroup: muscle,
-    startedAt: new Date().toISOString().slice(0, 10),
-    durationMinutes: 0,
-    completed: false,
-    guidedStarted: false,
-    currentExerciseIndex: 0,
-    exercises: plan.exercises.map(buildExercise)
-  };
-}
+type WorkoutView = 'map' | 'group' | 'exercise' | 'summary';
 
 export default function Workout({
-  selectedMuscle,
-  setSelectedMuscle,
+  activeWorkout,
+  records,
   settings,
-  workouts,
-  setWorkouts,
-  setRecords
+  setActiveWorkout,
+  setPage,
+  setRecords,
+  setWorkoutHistory,
+  startWorkout
 }: WorkoutProps) {
-  const plan = getMusclePlan(selectedMuscle);
-  const exerciseRef = useRef<HTMLElement>(null);
-  const [pendingNextIndex, setPendingNextIndex] = useState<number | null>(null);
-  const [restTimers, setRestTimers] = useLocalStorage<Record<MuscleGroup, number>>('mgc.restTimers', {
-    chest: settings.restTimerSeconds,
-    shoulders: settings.restTimerSeconds,
-    biceps: settings.restTimerSeconds,
-    forearms: settings.restTimerSeconds,
-    abs: settings.restTimerSeconds,
-    obliques: settings.restTimerSeconds,
-    quadriceps: settings.restTimerSeconds,
-    trapezius: settings.restTimerSeconds,
-    rearDeltoids: settings.restTimerSeconds,
-    triceps: settings.restTimerSeconds,
-    lats: settings.restTimerSeconds,
-    lowerBack: settings.restTimerSeconds,
-    glutes: settings.restTimerSeconds,
-    hamstrings: settings.restTimerSeconds,
-    calves: settings.restTimerSeconds
-  });
-  const [timerRunning, setTimerRunning] = useState(false);
-  const restRemaining = restTimers[selectedMuscle] ?? settings.restTimerSeconds;
-
-  const activeWorkout = useMemo(
-    () => workouts.find((workout) => !workout.completed && workout.muscleGroup === selectedMuscle),
-    [selectedMuscle, workouts]
-  );
+  const currentGroup = activeWorkout ? getCurrentGroup(activeWorkout) : undefined;
+  const [view, setView] = useState<WorkoutView>('map');
+  const [selectedGroupId, setSelectedGroupId] = useState<FocusGroupId>(currentGroup?.id ?? 'legs');
+  const [selectedExerciseId, setSelectedExerciseId] = useState<string | undefined>(activeWorkout?.currentExerciseId);
+  const [, setTimerTick] = useState(0);
 
   useEffect(() => {
-    if (activeWorkout) return;
-
-    setWorkouts((current) => {
-      const existing = current.find((workout) => !workout.completed && workout.muscleGroup === selectedMuscle);
-      return existing ? current : [buildSession(selectedMuscle), ...current];
-    });
-  }, [activeWorkout, selectedMuscle, setWorkouts]);
+    if (!currentGroup) return;
+    setSelectedGroupId((current) => (getGroup(activeWorkout!, current) ? current : currentGroup.id));
+  }, [activeWorkout, currentGroup]);
 
   useEffect(() => {
-    if (!timerRunning || restRemaining <= 0) return;
+    if (!activeWorkout?.restTimer.isRunning) return;
 
     const timer = window.setInterval(() => {
-      setRestTimers((current) => ({
-        ...current,
-        [selectedMuscle]: Math.max(0, (current[selectedMuscle] ?? settings.restTimerSeconds) - 1)
-      }));
+      setTimerTick((value) => value + 1);
+      if (getRestTimerRemaining(activeWorkout.restTimer) <= 0) {
+        updateWorkout((workout) => ({
+          ...workout,
+          restTimer: {
+            ...pauseRestTimer(workout.restTimer),
+            remainingSeconds: 0
+          }
+        }));
+      }
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [restRemaining, selectedMuscle, setRestTimers, settings.restTimerSeconds, timerRunning]);
+  }, [activeWorkout?.restTimer]);
 
-  const currentExerciseIndex = Math.min(
-    activeWorkout?.currentExerciseIndex ?? 0,
-    Math.max(0, (activeWorkout?.exercises.length ?? 1) - 1)
+  const totals = activeWorkout ? getWorkoutTotals(activeWorkout) : undefined;
+  const groupStates = useMemo(
+    () => activeWorkout?.groups.reduce((map, group) => ({ ...map, [group.id]: group.status }), {}) ?? {},
+    [activeWorkout]
   );
-  const activeExercise = activeWorkout?.exercises[currentExerciseIndex];
-  const nextExercise = activeWorkout?.exercises[currentExerciseIndex + 1];
-  const activeExerciseComplete = Boolean(
-    activeExercise && activeExercise.sets.length > 0 && activeExercise.sets.every((set) => set.done)
-  );
+  const selectedGroup = activeWorkout ? getGroup(activeWorkout, selectedGroupId) : undefined;
+  const selectedExercise = activeWorkout ? getExercise(activeWorkout, selectedExerciseId) : undefined;
+  const elapsedMinutes = activeWorkout ? getElapsedMinutes(activeWorkout.startedAt) : 0;
+  const allGroupsComplete = Boolean(activeWorkout && activeWorkout.groups.every((group) => group.status === 'completed'));
 
   useEffect(() => {
-    if (
-      !activeWorkout?.guidedStarted ||
-      !activeExerciseComplete ||
-      !nextExercise ||
-      pendingNextIndex !== null
-    ) {
-      return;
+    if (allGroupsComplete && view !== 'summary') {
+      setView('summary');
     }
+  }, [allGroupsComplete, view]);
 
-    setPendingNextIndex(currentExerciseIndex + 1);
-  }, [
-    activeExerciseComplete,
-    activeWorkout?.guidedStarted,
-    currentExerciseIndex,
-    nextExercise,
-    pendingNextIndex
-  ]);
+  function updateWorkout(mapper: (workout: ActiveWorkout) => ActiveWorkout) {
+    setActiveWorkout((current) => (current ? mapper(current) : current));
+  }
 
-  useEffect(() => {
-    if (!activeExerciseComplete && pendingNextIndex !== null) {
-      setPendingNextIndex(null);
-    }
-  }, [activeExerciseComplete, pendingNextIndex]);
-
-  useEffect(() => {
-    if (pendingNextIndex === null || !activeWorkout) return;
-
-    const timer = window.setTimeout(() => {
-      setWorkouts((current) =>
-        current.map((workout) =>
-          workout.id === activeWorkout.id
-            ? { ...workout, currentExerciseIndex: pendingNextIndex }
-            : workout
-        )
-      );
-      setPendingNextIndex(null);
-    }, 900);
-
-    return () => window.clearTimeout(timer);
-  }, [activeWorkout, pendingNextIndex, setWorkouts]);
-
-  useEffect(() => {
-    if (!activeWorkout?.guidedStarted) return;
-
-    exerciseRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [activeWorkout?.guidedStarted, currentExerciseIndex]);
-
-  function updateActiveWorkout(patch: Partial<WorkoutSession>) {
+  function selectGroup(groupId: FocusGroupId) {
     if (!activeWorkout) return;
-    setWorkouts((current) =>
-      current.map((workout) => (workout.id === activeWorkout.id ? { ...workout, ...patch } : workout))
+    const group = getGroup(activeWorkout, groupId);
+    if (!group || group.status === 'future') return;
+
+    setSelectedGroupId(groupId);
+    setSelectedExerciseId(getNextIncompleteExercise(group)?.id);
+    setView('group');
+  }
+
+  function openExercise(exercise: WorkoutExercise) {
+    setSelectedExerciseId(exercise.id);
+    updateWorkout((workout) => ({ ...workout, currentExerciseId: exercise.id }));
+    setView('exercise');
+  }
+
+  function completeSet(exercise: WorkoutExercise) {
+    const currentSet = exercise.sets.find((set) => !set.done);
+    if (!currentSet || !activeWorkout) return;
+
+    updateWorkout((workout) => ({
+      ...completeSetInWorkout(workout, exercise.id, currentSet.id, {
+        reps: currentSet.reps,
+        weight: currentSet.weight
+      }),
+      restTimer: startRestTimer(settings.restTimerSeconds, exercise.id)
+    }));
+  }
+
+  function updateCurrentSet(exercise: WorkoutExercise, reps?: number, weight?: number) {
+    const currentSet = exercise.sets.find((set) => !set.done);
+    if (!currentSet) return;
+
+    updateWorkout((workout) =>
+      updateSetDraftInWorkout(workout, exercise.id, currentSet.id, {
+        ...(typeof reps === 'number' ? { reps } : {}),
+        ...(typeof weight === 'number' ? { weight } : {})
+      })
     );
   }
 
-  function updateSet(exerciseId: string, setId: string, patch: Partial<ExerciseSet>) {
-    if (!activeWorkout) return;
-
-    setWorkouts((current) =>
-      current.map((workout) =>
-        workout.id === activeWorkout.id
-          ? {
-              ...workout,
-              exercises: workout.exercises.map((exercise) =>
-                exercise.id === exerciseId
-                  ? {
-                      ...exercise,
-                      sets: exercise.sets.map((set) => (set.id === setId ? { ...set, ...patch } : set))
-                    }
-                  : exercise
-              )
-            }
-          : workout
-      )
-    );
+  function undoLastSet(exercise: WorkoutExercise) {
+    updateWorkout((workout) => undoLastSetInWorkout(workout, exercise.id));
   }
 
-  function adjustWeight(exerciseId: string, set: ExerciseSet, amount: number) {
-    updateSet(exerciseId, set.id, { weight: Math.max(0, Number((set.weight + amount).toFixed(1))) });
-  }
-
-  function addSet(exercise: Exercise) {
-    if (!activeWorkout) return;
-
-    const lastSet = exercise.sets.length > 0 ? exercise.sets[exercise.sets.length - 1] : undefined;
-    setWorkouts((current) =>
-      current.map((workout) =>
-        workout.id === activeWorkout.id
-          ? {
-              ...workout,
-              exercises: workout.exercises.map((item) =>
-                item.id === exercise.id
-                  ? {
-                      ...item,
-                      sets: [
-                        ...item.sets,
-                        {
-                          id: createId(),
-                          weight: lastSet?.weight ?? 0,
-                          reps: lastSet?.reps ?? 8,
-                          done: false
-                        }
-                      ]
-                    }
-                  : item
-              )
-            }
-          : workout
-      )
-    );
-    resetTimer(true);
-  }
-
-  function resetTimer(start = false) {
-    setRestTimers((current) => ({ ...current, [selectedMuscle]: settings.restTimerSeconds }));
-    setTimerRunning(start);
+  function finishGroup(group: WorkoutMuscleGroup) {
+    updateWorkout((workout) => completeMuscleGroup(workout, group.id));
+    const index = workoutSequence.findIndex((item) => item.id === group.id);
+    const next = workoutSequence[index + 1];
+    setSelectedGroupId(next?.id ?? group.id);
+    setSelectedExerciseId(undefined);
+    setView(next ? 'map' : 'summary');
   }
 
   function finishWorkout() {
     if (!activeWorkout) return;
 
-    const completed = activeWorkout.exercises.flatMap((item) =>
-      item.sets
-        .filter((set) => set.done)
-        .map((set) => ({ exercise: item.name, weight: set.weight, reps: set.reps }))
-    );
+    const result = finishActiveWorkout(activeWorkout, records, settings.mode);
+    setWorkoutHistory((current) => [result.completedWorkout, ...current]);
+    setRecords(result.records);
+    setActiveWorkout(null);
+    setPage('dashboard');
+  }
 
-    if (completed.length > 0) {
-      const today = new Date().toISOString().slice(0, 10);
-      const strongestByExercise = Array.from(
-        completed.reduce((byExercise, record) => {
-          const existing = byExercise.get(record.exercise);
-          if (!existing || record.weight > existing.weight) byExercise.set(record.exercise, record);
-          return byExercise;
-        }, new Map<string, { exercise: string; weight: number; reps: number }>())
-      ).map(([, record]) => record);
+  function pauseTimer() {
+    updateWorkout((workout) => ({ ...workout, restTimer: pauseRestTimer(workout.restTimer) }));
+  }
 
-      setRecords((current) =>
-        strongestByExercise.reduce(
-          (nextRecords, record) => upsertStrengthRecord(nextRecords, record.exercise, record.weight, today),
-          current
-        )
-      );
-    }
+  function resumeTimer() {
+    updateWorkout((workout) => ({
+      ...workout,
+      restTimer: {
+        ...workout.restTimer,
+        isRunning: true,
+        lastStartedAt: new Date().toISOString()
+      }
+    }));
+  }
 
-    updateActiveWorkout({
-      durationMinutes: Math.max(35, activeWorkout.exercises.length * 12),
-      completed: true
-    });
-    setTimerRunning(false);
+  function resetTimer() {
+    updateWorkout((workout) => ({ ...workout, restTimer: resetRestTimer(settings.restTimerSeconds) }));
   }
 
   if (!activeWorkout) {
     return (
-      <section className="workout-loading">
-        <span className="pulse-dot" />
-        Preparing your workout
-      </section>
-    );
-  }
-
-  const completedSets = activeWorkout.exercises.flatMap((exercise) => exercise.sets).filter((set) => set.done).length;
-  const totalSets = activeWorkout.exercises.flatMap((exercise) => exercise.sets).length;
-  const completedExercises = activeWorkout.exercises.filter(
-    (exercise) => exercise.sets.length > 0 && exercise.sets.every((set) => set.done)
-  ).length;
-  const workoutProgress = totalSets > 0 ? Math.round((completedSets / totalSets) * 100) : 0;
-
-  if (!activeWorkout.guidedStarted) {
-    return (
-      <div className="stack">
-        <section className="workout-launch">
-          <div className="launch-copy">
-            <div>
-              <p className="eyebrow">Guided Workout</p>
-              <h2>{plan.label} Focus</h2>
-              <p>{plan.summary}</p>
-            </div>
-            <span>{activeWorkout.exercises.length} exercises</span>
+      <div className="stack workout-start-screen">
+        <section className="primary-workout-card">
+          <div className="primary-workout-copy">
+            <span className="mode-pill">{settings.mode === 'professional' ? 'Professional Mode' : 'Simple Mode'}</span>
+            <h2>Start your full-body workout</h2>
+            <p>
+              Follow the highlighted body map from Legs through Core. Every set is saved locally as soon as you complete it.
+            </p>
           </div>
-
-          <MuscleBodyMap compact selectedMuscle={selectedMuscle} />
-
-          <div className="launch-exercise-list">
-            {activeWorkout.exercises.map((exercise, index) => (
-              <div key={exercise.id}>
-                <span>{String(index + 1).padStart(2, '0')}</span>
-                <strong>{exercise.name}</strong>
-                <small>{exercise.sets.length} sets</small>
-              </div>
-            ))}
-          </div>
-
-          <button
-            className="primary-action wide"
-            data-testid="start-guided-workout"
-            onClick={() => updateActiveWorkout({ guidedStarted: true, currentExerciseIndex: 0 })}
-            type="button"
-          >
-            <Play size={19} />
+          <MuscleBodyMap compact currentGroupId="legs" selectedGroupId="legs" showLegend={false} />
+          <button className="primary-action wide" data-testid="home-start-workout" onClick={startWorkout} type="button">
             Start Workout
+            <ArrowRight size={18} aria-hidden="true" />
           </button>
         </section>
 
-        <section className="muscle-tabs" aria-label="Muscle group">
-          {muscleGroups.map((group) => (
-            <button
-              className={selectedMuscle === group.id ? 'tab-pill active' : 'tab-pill'}
-              key={group.id}
-              onClick={() => setSelectedMuscle(group.id)}
-              type="button"
-            >
-              {group.label}
-            </button>
+        <section className="sequence-card">
+          {workoutSequence.map((group, index) => (
+            <article key={group.id}>
+              <span>{index + 1}</span>
+              <div>
+                <strong>{group.label}</strong>
+                <small>{group.exercises.length} exercises · {group.estimatedMinutes} min</small>
+              </div>
+            </article>
           ))}
         </section>
       </div>
     );
   }
 
-  if (!activeExercise) return null;
+  if (view === 'summary') {
+    return (
+      <WorkoutSummaryView
+        activeWorkout={activeWorkout}
+        mode={settings.mode}
+        onBack={() => setView('map')}
+        onFinish={finishWorkout}
+      />
+    );
+  }
 
-  const targets = getExerciseTargets(activeExercise.name, selectedMuscle);
-  const activeImage = getMachineImage(activeExercise.name, activeExercise.machine, selectedMuscle);
+  if (view === 'exercise' && selectedExercise && selectedGroup) {
+    return (
+      <ExerciseExecution
+        exercise={selectedExercise}
+        group={selectedGroup}
+        mode={settings.mode}
+        onBack={() => setView('group')}
+        onCompleteSet={() => completeSet(selectedExercise)}
+        onNext={() => setView('group')}
+        onResetTimer={resetTimer}
+        onResumeTimer={resumeTimer}
+        onPauseTimer={pauseTimer}
+        onUndo={() => undoLastSet(selectedExercise)}
+        onUpdateSet={updateCurrentSet}
+        previousRecord={getPreviousResult(records, selectedExercise.name)}
+        restRemaining={getRestTimerRemaining(activeWorkout.restTimer)}
+        restTimer={activeWorkout.restTimer}
+        unit={settings.unit}
+      />
+    );
+  }
+
+  if (view === 'group' && selectedGroup) {
+    return (
+      <MuscleGroupDetail
+        group={selectedGroup}
+        mode={settings.mode}
+        onBack={() => setView('map')}
+        onCompleteGroup={() => finishGroup(selectedGroup)}
+        onOpenExercise={openExercise}
+        records={records}
+        unit={settings.unit}
+      />
+    );
+  }
 
   return (
-    <div className="stack guided-workout">
+    <div className="stack workout-map-screen">
       <section className="live-workout">
         <div className="live-workout-copy">
           <div>
             <p className="eyebrow">Guided Workout</p>
-            <h2>{plan.label} Focus</h2>
+            <h2>{currentGroup?.label ?? 'Full Body'} is active</h2>
           </div>
           <span>
-            Exercise {currentExerciseIndex + 1} of {activeWorkout.exercises.length}
+            {totals?.completedGroups ?? 0} of {totals?.groups ?? workoutSequence.length} muscle groups complete
           </span>
         </div>
-        <div className="workout-progress-track" aria-label={`${workoutProgress}% workout complete`}>
-          <span style={{ width: `${workoutProgress}%` }} />
+        <div className="workout-progress-track" aria-label={`${totals?.percent ?? 0}% workout complete`}>
+          <span style={{ width: `${totals?.percent ?? 0}%` }} />
         </div>
         <div className="workout-progress-meta">
-          <span>{completedExercises} exercises complete</span>
-          <strong>{workoutProgress}%</strong>
+          <span>{elapsedMinutes} min elapsed</span>
+          <strong>{totals?.percent ?? 0}%</strong>
         </div>
       </section>
 
-      <section className="target-muscle-strip">
-        <MuscleBodyMap compact selectedMuscle={selectedMuscle} />
-        <div>
-          <p className="eyebrow">Target Area</p>
-          <h3>{plan.label}</h3>
-          <span>{targets.join(' / ')}</span>
-        </div>
-      </section>
-
-      <section className="timer-card">
-        <div>
-          <p className="eyebrow">Rest Timer</p>
-          <strong>
-            {Math.floor(restRemaining / 60)}:{String(restRemaining % 60).padStart(2, '0')}
-          </strong>
-        </div>
-        <div className="timer-actions">
-          <button onClick={() => setTimerRunning((current) => !current)} type="button" title="Start or pause timer">
-            {timerRunning ? <Pause size={18} /> : <Play size={18} />}
-          </button>
-          <button onClick={() => resetTimer(false)} type="button" title="Reset timer">
-            <RotateCcw size={18} />
-          </button>
-        </div>
-      </section>
-
-      <section className="exercise-card guided-exercise-card" data-testid="current-exercise" ref={exerciseRef}>
-        <div className="machine-photo">
-          <img alt={`${activeExercise.name} machine`} src={activeImage} />
-          <div className="machine-photo-overlay">
-            <span>{activeExercise.machine}</span>
-            <strong>{activeExercise.name}</strong>
-          </div>
-        </div>
-
-        <div className="exercise-heading">
+      <section className="body-panel guided-body-panel">
+        <div className="section-heading">
           <div>
-            <p className="eyebrow">
-              Exercise {currentExerciseIndex + 1} of {activeWorkout.exercises.length}
-            </p>
-            <h3>{activeExercise.name}</h3>
+            <p className="eyebrow">Body Map</p>
+            <h3>Tap the highlighted region</h3>
           </div>
-          <button className="mini-action" onClick={() => addSet(activeExercise)} type="button">
-            <Plus size={16} />
-            Set
+          <span className="focus-pill">{currentGroup?.label ?? 'Legs'}</span>
+        </div>
+        <MuscleBodyMap
+          currentGroupId={currentGroup?.id ?? 'legs'}
+          groupStates={groupStates}
+          onSelectGroup={selectGroup}
+          selectedGroupId={currentGroup?.id ?? 'legs'}
+        />
+      </section>
+
+      <section className="sequence-card">
+        {activeWorkout.groups.map((group, index) => (
+          <button
+            className={`sequence-row ${group.status}`}
+            disabled={group.status === 'future'}
+            key={group.id}
+            onClick={() => selectGroup(group.id)}
+            type="button"
+          >
+            <span>{group.status === 'completed' ? <Check size={16} /> : index + 1}</span>
+            <div>
+              <strong>{group.label}</strong>
+              <small>
+                {group.exercises.filter((exercise) => exercise.completed).length} of {group.exercises.length} exercises
+              </small>
+            </div>
+            <ArrowRight size={18} aria-hidden="true" />
           </button>
-        </div>
+        ))}
+      </section>
+    </div>
+  );
+}
 
-        <div className="target-tags" aria-label="Target muscles">
-          <Target size={16} />
-          {targets.map((target) => (
-            <span key={target}>{target}</span>
-          ))}
-        </div>
+function MuscleGroupDetail({
+  group,
+  mode,
+  onBack,
+  onCompleteGroup,
+  onOpenExercise,
+  records,
+  unit
+}: {
+  group: WorkoutMuscleGroup;
+  mode: Settings['mode'];
+  onBack: () => void;
+  onCompleteGroup: () => void;
+  onOpenExercise: (exercise: WorkoutExercise) => void;
+  records: PersonalRecord[];
+  unit: Settings['unit'];
+}) {
+  const complete = group.exercises.every((exercise) => exercise.completed);
 
-        <div className="set-list">
-          {activeExercise.sets.map((set, index) => (
-            <article className={set.done ? 'set-row complete' : 'set-row'} key={set.id}>
-              <label className="check-label" title="Mark set complete">
-                <input
-                  checked={set.done}
-                  onChange={(event) => {
-                    updateSet(activeExercise.id, set.id, { done: event.target.checked });
-                    if (event.target.checked) resetTimer(true);
-                  }}
-                  type="checkbox"
-                />
-                <span>{index + 1}</span>
-              </label>
-              <label>
-                Reps
-                <input
-                  inputMode="numeric"
-                  min={0}
-                  onChange={(event) => updateSet(activeExercise.id, set.id, { reps: Number(event.target.value) })}
-                  type="number"
-                  value={set.reps}
-                />
-              </label>
-              <label>
-                Weight ({settings.unit})
-                <input
-                  inputMode="decimal"
-                  min={0}
-                  onChange={(event) => updateSet(activeExercise.id, set.id, { weight: Number(event.target.value) })}
-                  step={0.5}
-                  type="number"
-                  value={set.weight}
-                />
-              </label>
-              <div className="weight-buttons" aria-label="Add weight">
-                <button onClick={() => adjustWeight(activeExercise.id, set, 2.5)} type="button">
-                  <ChevronUp size={14} />
-                  +2.5kg
-                </button>
-                <button onClick={() => adjustWeight(activeExercise.id, set, 5)} type="button">
-                  <ChevronUp size={14} />
-                  +5kg
-                </button>
+  return (
+    <div className="stack group-detail-screen">
+      <button className="back-link" onClick={onBack} type="button">
+        <ArrowLeft size={18} aria-hidden="true" />
+        Body Map
+      </button>
+
+      <section className="section-block group-hero">
+        <div>
+          <p className="eyebrow">Muscle Group</p>
+          <h2>{group.label}</h2>
+          <p>{group.summary}</p>
+        </div>
+        <span className={`status-pill ${group.status}`}>{group.status}</span>
+      </section>
+
+      <div className="exercise-list">
+        {group.exercises.map((exercise) => {
+          const completedSets = exercise.sets.filter((set) => set.done).length;
+          const previous = getPreviousResult(records, exercise.name);
+
+          return (
+            <article className={exercise.completed ? 'exercise-list-card complete' : 'exercise-list-card'} key={exercise.id}>
+              <img
+                alt={`${exercise.name} machine`}
+                src={getMachineImage(exercise.name, exercise.machine, group.id)}
+                onError={(event) => {
+                  event.currentTarget.style.display = 'none';
+                }}
+              />
+              <div>
+                <span>{exercise.machine}</span>
+                <h3>{exercise.name}</h3>
+                <p>{exercise.targetMuscles.join(' / ')}</p>
+                <small>
+                  {completedSets} of {exercise.sets.length} sets · target {exercise.sets[0]?.targetReps ?? 10} reps
+                </small>
+                {mode === 'professional' && (
+                  <small>
+                    Previous:{' '}
+                    {previous
+                      ? `${previous.currentWeight} ${unit} · ${
+                          previous.history.length > 0 ? previous.history[previous.history.length - 1]?.reps ?? '-' : '-'
+                        } reps`
+                      : 'No previous result'}
+                  </small>
+                )}
               </div>
+              <button className="secondary-action" onClick={() => onOpenExercise(exercise)} type="button">
+                {exercise.completed ? 'Review' : completedSets > 0 ? 'Continue' : 'Begin'}
+              </button>
             </article>
-          ))}
-        </div>
+          );
+        })}
+      </div>
 
-        {activeExerciseComplete && !nextExercise && (
-          <button className="primary-action wide" onClick={finishWorkout} type="button">
-            <Check size={19} />
-            Finish Workout
-          </button>
-        )}
-      </section>
-
-      {nextExercise && (
-        <section className={pendingNextIndex !== null ? 'next-exercise-card advancing' : 'next-exercise-card'}>
-          <img
-            alt={`${nextExercise.name} machine`}
-            src={getMachineImage(nextExercise.name, nextExercise.machine, selectedMuscle)}
-          />
+      {complete && group.status !== 'completed' && (
+        <section className="completion-card">
+          <CheckCircle2 size={28} aria-hidden="true" />
           <div>
-            <p className="eyebrow">{pendingNextIndex !== null ? 'Moving Next' : 'Next Exercise'}</p>
-            <h3>{nextExercise.name}</h3>
-            <span>{nextExercise.sets.length} sets</span>
+            <h3>{group.label} complete</h3>
+            <p>Confirm this muscle group to return to the body map and highlight the next group.</p>
           </div>
-          <ArrowRight size={22} />
+          <button className="primary-action wide" onClick={onCompleteGroup} type="button">
+            Complete Muscle Group
+          </button>
         </section>
       )}
     </div>
   );
+}
+
+function ExerciseExecution({
+  exercise,
+  group,
+  mode,
+  onBack,
+  onCompleteSet,
+  onNext,
+  onPauseTimer,
+  onResetTimer,
+  onResumeTimer,
+  onUndo,
+  onUpdateSet,
+  previousRecord,
+  restRemaining,
+  restTimer,
+  unit
+}: {
+  exercise: WorkoutExercise;
+  group: WorkoutMuscleGroup;
+  mode: Settings['mode'];
+  onBack: () => void;
+  onCompleteSet: () => void;
+  onNext: () => void;
+  onPauseTimer: () => void;
+  onResetTimer: () => void;
+  onResumeTimer: () => void;
+  onUndo: () => void;
+  onUpdateSet: (exercise: WorkoutExercise, reps?: number, weight?: number) => void;
+  previousRecord?: PersonalRecord;
+  restRemaining: number;
+  restTimer: ActiveWorkout['restTimer'];
+  unit: Settings['unit'];
+}) {
+  const currentSet = exercise.sets.find((set) => !set.done);
+  const completedSets = exercise.sets.filter((set) => set.done).length;
+  const complete = exercise.sets.every((set) => set.done);
+  const previousPoint = previousRecord?.history.length ? previousRecord.history[previousRecord.history.length - 1] : undefined;
+
+  return (
+    <div className="stack exercise-execution-screen">
+      <button className="back-link" onClick={onBack} type="button">
+        <ArrowLeft size={18} aria-hidden="true" />
+        {group.label}
+      </button>
+
+      <section className="exercise-execution-card">
+        <div className="machine-photo large">
+          <img
+            alt={`${exercise.name} machine`}
+            src={getMachineImage(exercise.name, exercise.machine, group.id)}
+            onError={(event) => {
+              event.currentTarget.style.display = 'none';
+            }}
+          />
+          <div className="machine-photo-overlay">
+            <span>{group.label}</span>
+            <strong>{exercise.name}</strong>
+          </div>
+        </div>
+
+        <div className="exercise-title-row">
+          <div>
+            <p className="eyebrow">Exercise</p>
+            <h2>{exercise.name}</h2>
+            <span>{exercise.targetMuscles.join(' / ')}</span>
+          </div>
+          <strong>
+            {completedSets}/{exercise.sets.length}
+          </strong>
+        </div>
+
+        <details className="instruction-panel">
+          <summary>
+            <Info size={18} aria-hidden="true" />
+            Exercise Instructions
+          </summary>
+          <dl>
+            <div>
+              <dt>Setup</dt>
+              <dd>{exercise.instructions.setup}</dd>
+            </div>
+            <div>
+              <dt>Movement</dt>
+              <dd>{exercise.instructions.movement}</dd>
+            </div>
+            <div>
+              <dt>Breathing</dt>
+              <dd>{exercise.instructions.breathing}</dd>
+            </div>
+            <div>
+              <dt>Safety</dt>
+              <dd>{exercise.instructions.safety}</dd>
+            </div>
+            <div>
+              <dt>Avoid</dt>
+              <dd>{exercise.instructions.avoid}</dd>
+            </div>
+          </dl>
+        </details>
+
+        {mode === 'professional' && (
+          <section className="previous-result">
+            <Trophy size={18} aria-hidden="true" />
+            <div>
+              <span>Previous Result</span>
+              <strong>
+                {previousRecord
+                  ? `${previousRecord.currentWeight} ${unit} · ${previousPoint?.reps ?? '-'} reps`
+                  : 'No previous result'}
+              </strong>
+              <small>{previousRecord ? `Best: ${previousRecord.bestWeight} ${unit}` : 'Your first result will be saved here.'}</small>
+            </div>
+          </section>
+        )}
+
+        <section className="set-execution">
+          {currentSet ? (
+            <>
+              <div className="set-counter">
+                <span>Current set</span>
+                <strong>
+                  Set {completedSets + 1} of {exercise.sets.length}
+                </strong>
+              </div>
+              <div className={mode === 'professional' ? 'set-input-grid professional' : 'set-input-grid'}>
+                <label>
+                  Repetitions Completed
+                  <input
+                    inputMode="numeric"
+                    min={0}
+                    onChange={(event) => onUpdateSet(exercise, Number(event.target.value))}
+                    type="number"
+                    value={currentSet.reps}
+                  />
+                </label>
+                {mode === 'professional' && (
+                  <label>
+                    Weight ({unit})
+                    <input
+                      inputMode="decimal"
+                      min={0}
+                      onChange={(event) => onUpdateSet(exercise, undefined, Number(event.target.value))}
+                      step={0.5}
+                      type="number"
+                      value={currentSet.weight ?? 0}
+                    />
+                  </label>
+                )}
+              </div>
+              <button className="primary-action wide" onClick={onCompleteSet} type="button">
+                Complete Set
+                <Check size={18} aria-hidden="true" />
+              </button>
+            </>
+          ) : (
+            <div className="exercise-complete-panel">
+              <CheckCircle2 size={28} aria-hidden="true" />
+              <h3>Exercise complete</h3>
+              <p>Return to the muscle group and continue with the next exercise.</p>
+              <button className="primary-action wide" onClick={onNext} type="button">
+                Next Exercise
+                <ArrowRight size={18} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          <button className="text-action" disabled={completedSets === 0} onClick={onUndo} type="button">
+            <Undo2 size={16} aria-hidden="true" />
+            Undo Last Set
+          </button>
+        </section>
+
+        <section className="timer-card">
+          <div>
+            <p className="eyebrow">Rest Timer</p>
+            <strong>{formatTimer(restRemaining)}</strong>
+          </div>
+          <div className="timer-actions">
+            <button onClick={restTimer.isRunning ? onPauseTimer : onResumeTimer} type="button" title="Pause or resume timer">
+              {restTimer.isRunning ? <Pause size={18} /> : <Play size={18} />}
+            </button>
+            <button onClick={onResetTimer} type="button" title="Reset timer">
+              <TimerReset size={18} />
+            </button>
+            <button onClick={onPauseTimer} type="button" title="Skip rest timer">
+              <SkipForward size={18} />
+            </button>
+          </div>
+        </section>
+
+        <div className="set-history-strip" aria-label="Completed sets">
+          {exercise.sets.map((set, index) => (
+            <span className={set.done ? 'done' : ''} key={set.id}>
+              {index + 1}
+            </span>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function WorkoutSummaryView({
+  activeWorkout,
+  mode,
+  onBack,
+  onFinish
+}: {
+  activeWorkout: ActiveWorkout;
+  mode: Settings['mode'];
+  onBack: () => void;
+  onFinish: () => void;
+}) {
+  const totals = getWorkoutTotals(activeWorkout);
+  const duration = getElapsedMinutes(activeWorkout.startedAt);
+
+  return (
+    <div className="stack workout-summary-screen">
+      <button className="back-link" onClick={onBack} type="button">
+        <ArrowLeft size={18} aria-hidden="true" />
+        Body Map
+      </button>
+
+      <section className="summary-hero">
+        <CheckCircle2 size={34} aria-hidden="true" />
+        <div>
+          <p className="eyebrow">Workout Summary</p>
+          <h2>Full Body complete</h2>
+          <p>Review the session before saving it to Progress.</p>
+        </div>
+      </section>
+
+      <section className="summary-grid">
+        <SummaryMetric icon={<Clock3 size={18} />} label="Duration" value={`${duration} min`} />
+        <SummaryMetric label="Muscle Groups" value={`${totals.completedGroups}/${totals.groups}`} />
+        <SummaryMetric label="Exercises" value={`${totals.completedExercises}`} />
+        <SummaryMetric label="Sets" value={`${totals.completedSets}`} />
+        <SummaryMetric label="Repetitions" value={`${totals.reps}`} />
+        {mode === 'professional' && <SummaryMetric label="Volume" value={`${Math.round(totals.totalVolume)}`} />}
+      </section>
+
+      <button className="primary-action wide" onClick={onFinish} type="button">
+        Finish Workout
+        <Check size={18} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+function SummaryMetric({ icon, label, value }: { icon?: ReactNode; label: string; value: string }) {
+  return (
+    <article className="summary-metric">
+      {icon}
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </article>
+  );
+}
+
+function formatTimer(seconds: number) {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }

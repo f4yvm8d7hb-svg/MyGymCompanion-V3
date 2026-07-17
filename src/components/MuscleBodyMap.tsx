@@ -1,13 +1,19 @@
-import { useEffect, useState } from 'react';
-import { musclePlans } from '../data/muscles';
-import type { MuscleGroup } from '../types';
+import { Check, Circle, Focus, Lock } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { focusGroupById, getFocusGroupForMuscle, workoutSequence } from '../data/workoutPlan';
+import type { FocusGroupId, MuscleGroup, MuscleGroupStatus } from '../types';
 
 type BodyView = 'front' | 'back';
 
+type GroupState = Record<FocusGroupId, MuscleGroupStatus>;
+
 type MuscleBodyMapProps = {
-  selectedMuscle: MuscleGroup;
-  onSelectMuscle?: (muscle: MuscleGroup) => void;
+  currentGroupId?: FocusGroupId;
+  selectedGroupId?: FocusGroupId;
+  groupStates?: Partial<GroupState>;
+  onSelectGroup?: (group: FocusGroupId) => void;
   compact?: boolean;
+  showLegend?: boolean;
 };
 
 type Hotspot = {
@@ -21,8 +27,7 @@ type Hotspot = {
 };
 
 const frontHotspots: Hotspot[] = [
-  { muscle: 'shoulders', label: 'Left shoulder', x: 20, y: 20, width: 18, height: 10, rotate: 18 },
-  { muscle: 'shoulders', label: 'Right shoulder', x: 62, y: 20, width: 18, height: 10, rotate: -18 },
+  { muscle: 'shoulders', label: 'Shoulders', x: 20, y: 20, width: 60, height: 10 },
   { muscle: 'chest', label: 'Chest', x: 34, y: 23, width: 32, height: 12 },
   { muscle: 'biceps', label: 'Left biceps', x: 18, y: 29, width: 13, height: 14, rotate: 10 },
   { muscle: 'biceps', label: 'Right biceps', x: 69, y: 29, width: 13, height: 14, rotate: -10 },
@@ -39,8 +44,7 @@ const frontHotspots: Hotspot[] = [
 
 const backHotspots: Hotspot[] = [
   { muscle: 'trapezius', label: 'Trapezius', x: 41, y: 16, width: 18, height: 16 },
-  { muscle: 'rearDeltoids', label: 'Left rear deltoid', x: 28, y: 22, width: 15, height: 9, rotate: 15 },
-  { muscle: 'rearDeltoids', label: 'Right rear deltoid', x: 57, y: 22, width: 15, height: 9, rotate: -15 },
+  { muscle: 'rearDeltoids', label: 'Rear deltoids', x: 28, y: 22, width: 44, height: 9 },
   { muscle: 'triceps', label: 'Left triceps', x: 25, y: 31, width: 11, height: 14, rotate: 8 },
   { muscle: 'triceps', label: 'Right triceps', x: 64, y: 31, width: 11, height: 14, rotate: -8 },
   { muscle: 'forearms', label: 'Left forearm', x: 18, y: 42, width: 11, height: 17, rotate: 8 },
@@ -55,18 +59,42 @@ const backHotspots: Hotspot[] = [
   { muscle: 'calves', label: 'Right calf', x: 53, y: 80, width: 12, height: 17, rotate: -3 }
 ];
 
+const statusIcon = {
+  current: Focus,
+  completed: Check,
+  available: Circle,
+  future: Lock,
+  skipped: Circle
+} satisfies Record<MuscleGroupStatus, typeof Check>;
+
 export default function MuscleBodyMap({
-  selectedMuscle,
-  onSelectMuscle,
-  compact = false
+  currentGroupId,
+  selectedGroupId,
+  groupStates,
+  onSelectGroup,
+  compact = false,
+  showLegend = true
 }: MuscleBodyMapProps) {
-  const selectedView = musclePlans[selectedMuscle].view;
-  const [view, setView] = useState<BodyView>(selectedView);
+  const activeGroup = selectedGroupId ?? currentGroupId ?? 'legs';
+  const activeView = focusGroupById[activeGroup].view;
+  const [view, setView] = useState<BodyView>(activeView);
   const hotspots = view === 'front' ? frontHotspots : backHotspots;
 
+  const states = useMemo(() => {
+    return workoutSequence.reduce((map, group, index) => {
+      map[group.id] =
+        groupStates?.[group.id] ??
+        (group.id === currentGroupId ? 'current' : index === 0 && !currentGroupId ? 'available' : 'future');
+      return map;
+    }, {} as GroupState);
+  }, [currentGroupId, groupStates]);
+
   useEffect(() => {
-    setView(selectedView);
-  }, [selectedView]);
+    setView(activeView);
+  }, [activeView]);
+
+  const selectedLabel = focusGroupById[activeGroup].label;
+  const selectedStatus = states[activeGroup] ?? 'future';
 
   return (
     <div className={compact ? 'muscle-atlas compact' : 'muscle-atlas'}>
@@ -102,15 +130,19 @@ export default function MuscleBodyMap({
         <div className="atlas-tint" aria-hidden="true" />
         <div className="muscle-hotspots">
           {hotspots.map((hotspot, index) => {
-            const active = selectedMuscle === hotspot.muscle;
+            const group = getFocusGroupForMuscle(hotspot.muscle);
+            const status = states[group] ?? 'future';
+            const selected = group === activeGroup;
+            const Icon = statusIcon[status];
+            const isDisabled = !onSelectGroup || status === 'future';
 
             return (
               <button
-                aria-label={`Select ${musclePlans[hotspot.muscle].label}: ${hotspot.label}`}
-                className={active ? 'muscle-hotspot active' : 'muscle-hotspot'}
-                disabled={!onSelectMuscle}
+                aria-label={`${focusGroupById[group].label} region, ${status}`}
+                className={`muscle-hotspot ${status}${selected ? ' selected' : ''}`}
+                disabled={isDisabled}
                 key={`${hotspot.muscle}-${index}`}
-                onClick={() => onSelectMuscle?.(hotspot.muscle)}
+                onClick={() => onSelectGroup?.(group)}
                 style={{
                   left: `${hotspot.x}%`,
                   top: `${hotspot.y}%`,
@@ -119,15 +151,31 @@ export default function MuscleBodyMap({
                   transform: `rotate(${hotspot.rotate ?? 0}deg)`
                 }}
                 type="button"
-              />
+              >
+                {selected && <Icon size={compact ? 12 : 16} aria-hidden="true" />}
+              </button>
             );
           })}
         </div>
-        <div className="selected-muscle-label" aria-live="polite">
-          <span>{view}</span>
-          <strong>{musclePlans[selectedMuscle].label}</strong>
+        <div className={`selected-muscle-label ${selectedStatus}`} aria-live="polite">
+          <span>{selectedStatus === 'current' ? 'Current muscle group' : selectedStatus}</span>
+          <strong>{selectedLabel}</strong>
         </div>
       </div>
+
+      {!compact && showLegend && (
+        <div className="map-legend" aria-label="Body map states">
+          <span>
+            <i className="legend-dot current" /> Current
+          </span>
+          <span>
+            <i className="legend-dot completed" /> Completed
+          </span>
+          <span>
+            <i className="legend-dot future" /> Future
+          </span>
+        </div>
+      )}
     </div>
   );
 }

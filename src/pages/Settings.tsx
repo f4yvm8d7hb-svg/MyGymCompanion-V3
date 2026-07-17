@@ -1,4 +1,16 @@
-import { ArrowLeft, ChevronRight, Database, Info, Palette, ShieldCheck, UserRound } from 'lucide-react';
+import {
+  ArrowLeft,
+  ChevronRight,
+  Database,
+  Download,
+  Info,
+  Palette,
+  RotateCcw,
+  ShieldCheck,
+  SlidersHorizontal,
+  Trash2,
+  UserRound
+} from 'lucide-react';
 import { useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import {
@@ -7,24 +19,112 @@ import {
   designedAndDevelopedText,
   formattedVersion
 } from '../data/appMetadata';
-import type { Settings } from '../types';
+import { defaultMetrics, defaultPhotos, defaultRecords, defaultSettings, defaultWorkoutHistory } from '../data/defaults';
+import { paletteDefinitions } from '../data/palettes';
+import type {
+  ActiveWorkout,
+  AppMode,
+  BodyMetric,
+  CompletedWorkout,
+  Page,
+  PersonalRecord,
+  ProgressPhoto,
+  Settings
+} from '../types';
 
 type SettingsProps = {
-  settings: Settings;
+  activeWorkout: ActiveWorkout | null;
+  metrics: BodyMetric[];
+  photos: ProgressPhoto[];
+  records: PersonalRecord[];
+  setActiveWorkout: Dispatch<SetStateAction<ActiveWorkout | null>>;
+  setMetrics: Dispatch<SetStateAction<BodyMetric[]>>;
+  setPage: (page: Page) => void;
+  setPhotos: Dispatch<SetStateAction<ProgressPhoto[]>>;
+  setRecords: Dispatch<SetStateAction<PersonalRecord[]>>;
   setSettings: Dispatch<SetStateAction<Settings>>;
+  setWorkoutHistory: Dispatch<SetStateAction<CompletedWorkout[]>>;
+  settings: Settings;
+  workoutHistory: CompletedWorkout[];
 };
 
 type ProfileView = 'profile' | 'about';
 
-export default function SettingsPage({ settings, setSettings }: SettingsProps) {
+export default function SettingsPage({
+  activeWorkout,
+  metrics,
+  photos,
+  records,
+  setActiveWorkout,
+  setMetrics,
+  setPage,
+  setPhotos,
+  setRecords,
+  setSettings,
+  setWorkoutHistory,
+  settings,
+  workoutHistory
+}: SettingsProps) {
   const [profileView, setProfileView] = useState<ProfileView>('profile');
 
   if (profileView === 'about') {
     return <AboutGymCompanion onBack={() => setProfileView('profile')} />;
   }
 
+  function updateMode(mode: AppMode) {
+    setSettings((current) => ({ ...current, mode }));
+  }
+
+  function exportData() {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      settings,
+      activeWorkout,
+      workoutHistory,
+      records,
+      metrics,
+      photos
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `gym-companion-export-${new Date().toISOString().slice(0, 10)}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function resetCurrentWorkout() {
+    if (window.confirm('Reset the current workout? Completed workout history will remain saved.')) {
+      setActiveWorkout(null);
+    }
+  }
+
+  function resetWorkoutHistory() {
+    if (window.confirm('Reset completed workout history and strength records? This cannot be undone.')) {
+      setWorkoutHistory(defaultWorkoutHistory);
+      setRecords(defaultRecords);
+    }
+  }
+
+  function factoryReset() {
+    if (
+      window.confirm(
+        'Factory reset Gym Companion? This deletes the active workout, completed workout history, progress data, photos, records, and profile settings from this device.'
+      )
+    ) {
+      setActiveWorkout(null);
+      setWorkoutHistory(defaultWorkoutHistory);
+      setRecords(defaultRecords);
+      setMetrics(defaultMetrics);
+      setPhotos(defaultPhotos);
+      setSettings(defaultSettings);
+      setPage('dashboard');
+    }
+  }
+
   return (
-    <div className="stack">
+    <div className="stack profile-screen">
       <section className="profile-hero section-block">
         <div className="profile-avatar" aria-hidden="true">
           {settings.name.slice(0, 1).toUpperCase()}
@@ -32,15 +132,17 @@ export default function SettingsPage({ settings, setSettings }: SettingsProps) {
         <div>
           <p className="eyebrow">Profile</p>
           <h2>{settings.name}</h2>
-          <span>Weekly goal: {settings.weeklyGoal} workouts</span>
+          <span>
+            {settings.workoutFrequency} · {settings.mode === 'professional' ? 'Professional Mode' : 'Simple Mode'}
+          </span>
         </div>
       </section>
 
       <section className="section-block">
         <div className="section-heading">
           <div>
-            <p className="eyebrow">Personal</p>
-            <h2>Profile Details</h2>
+            <p className="eyebrow">User Profile</p>
+            <h2>Personal details</h2>
           </div>
           <UserRound size={20} aria-hidden="true" />
         </div>
@@ -50,6 +152,18 @@ export default function SettingsPage({ settings, setSettings }: SettingsProps) {
             value={settings.name}
             onChange={(event) => setSettings((current) => ({ ...current, name: event.target.value }))}
           />
+        </label>
+        <label>
+          Workout frequency
+          <select
+            value={settings.workoutFrequency}
+            onChange={(event) => setSettings((current) => ({ ...current, workoutFrequency: event.target.value }))}
+          >
+            <option>Once per week</option>
+            <option>Twice per week</option>
+            <option>Three times per week</option>
+            <option>Flexible schedule</option>
+          </select>
         </label>
         <label>
           Units
@@ -66,10 +180,72 @@ export default function SettingsPage({ settings, setSettings }: SettingsProps) {
       <section className="section-block">
         <div className="section-heading">
           <div>
-            <p className="eyebrow">Training</p>
-            <h2>Workout Settings</h2>
+            <p className="eyebrow">Mode Settings</p>
+            <h2>Training mode</h2>
+          </div>
+          <SlidersHorizontal size={20} aria-hidden="true" />
+        </div>
+        <div className="mode-selector" role="radiogroup" aria-label="Application mode">
+          <button
+            aria-checked={settings.mode === 'simple'}
+            className={settings.mode === 'simple' ? 'mode-card active' : 'mode-card'}
+            onClick={() => updateMode('simple')}
+            role="radio"
+            type="button"
+          >
+            <strong>Simple Mode</strong>
+            <span>Guided sessions, sets, reps, rest timer, workout history, and streaks.</span>
+          </button>
+          <button
+            aria-checked={settings.mode === 'professional'}
+            className={settings.mode === 'professional' ? 'mode-card active' : 'mode-card'}
+            onClick={() => updateMode('professional')}
+            role="radio"
+            type="button"
+          >
+            <strong>Professional Mode</strong>
+            <span>Everything in Simple Mode plus weights, previous results, records, and charts.</span>
+          </button>
+        </div>
+        <p className="muted-copy">Switching modes never deletes existing workout or strength data.</p>
+      </section>
+
+      <section className="section-block">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Appearance & Palette</p>
+            <h2>Choose a palette</h2>
           </div>
           <Palette size={20} aria-hidden="true" />
+        </div>
+        <div className="palette-grid" role="radiogroup" aria-label="Application palette">
+          {paletteDefinitions.map((palette) => (
+            <button
+              aria-checked={settings.palette === palette.id}
+              className={settings.palette === palette.id ? 'palette-card active' : 'palette-card'}
+              key={palette.id}
+              onClick={() => setSettings((current) => ({ ...current, palette: palette.id }))}
+              role="radio"
+              type="button"
+            >
+              <span className="palette-preview" aria-hidden="true">
+                {palette.preview.map((colour) => (
+                  <i key={colour} style={{ background: colour }} />
+                ))}
+              </span>
+              <strong>{palette.name}</strong>
+              <small>{palette.description}</small>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="section-block">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Training</p>
+            <h2>Workout settings</h2>
+          </div>
         </div>
         <label>
           Weekly workout goal
@@ -104,6 +280,44 @@ export default function SettingsPage({ settings, setSettings }: SettingsProps) {
             onChange={(event) => setSettings((current) => ({ ...current, notifications: event.target.checked }))}
           />
         </label>
+      </section>
+
+      <section className="section-block">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Data Management</p>
+            <h2>Local data</h2>
+          </div>
+          <Database size={20} aria-hidden="true" />
+        </div>
+        <button className="profile-link-row" onClick={exportData} type="button">
+          <span>
+            <strong>Export workout data</strong>
+            <small>Download a JSON backup from this device</small>
+          </span>
+          <Download size={20} aria-hidden="true" />
+        </button>
+        <button className="profile-link-row" onClick={resetCurrentWorkout} type="button">
+          <span>
+            <strong>Reset current workout</strong>
+            <small>Clear only the active workout in progress</small>
+          </span>
+          <RotateCcw size={20} aria-hidden="true" />
+        </button>
+        <button className="profile-link-row danger" onClick={resetWorkoutHistory} type="button">
+          <span>
+            <strong>Reset workout history</strong>
+            <small>Delete completed sessions and strength records</small>
+          </span>
+          <Trash2 size={20} aria-hidden="true" />
+        </button>
+        <button className="profile-link-row danger" onClick={factoryReset} type="button">
+          <span>
+            <strong>Factory reset</strong>
+            <small>Delete all local Gym Companion data from this device</small>
+          </span>
+          <Trash2 size={20} aria-hidden="true" />
+        </button>
       </section>
 
       <section className="section-block">

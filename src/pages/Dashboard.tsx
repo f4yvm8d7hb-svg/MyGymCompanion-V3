@@ -1,220 +1,180 @@
-import { Activity, CalendarDays, Dumbbell, Flame, Trophy, Zap } from 'lucide-react';
-import type { CSSProperties } from 'react';
+import { ArrowRight, CalendarDays, Clock3, Dumbbell, Flame, UserCircle } from 'lucide-react';
 import MuscleBodyMap from '../components/MuscleBodyMap';
-import StatCard from '../components/StatCard';
-import { getMachineImage } from '../data/machineImages';
-import { muscleGroups } from '../data/muscles';
-import { getTopRecord } from '../domain/records';
-import type { BodyMetric, MuscleGroup, Page, PersonalRecord, Settings, WorkoutSession } from '../types';
+import { focusGroupById, workoutSequence } from '../data/workoutPlan';
+import { getElapsedMinutes, getCurrentGroup, getWorkoutTotals } from '../domain/workout';
+import type { ActiveWorkout, CompletedWorkout, Page, PersonalRecord, Settings } from '../types';
 
 type DashboardProps = {
+  activeWorkout: ActiveWorkout | null;
   completedThisWeek: number;
-  metrics: BodyMetric[];
   records: PersonalRecord[];
-  selectedMuscle: MuscleGroup;
-  setSelectedMuscle: (muscle: MuscleGroup) => void;
-  setPage: (page: Page) => void;
   settings: Settings;
-  workouts: WorkoutSession[];
+  setPage: (page: Page) => void;
+  startWorkout: () => void;
+  streak: number;
+  workoutHistory: CompletedWorkout[];
 };
 
 export default function Dashboard({
+  activeWorkout,
   completedThisWeek,
-  metrics,
   records,
-  selectedMuscle,
-  setSelectedMuscle,
-  setPage,
   settings,
-  workouts
+  setPage,
+  startWorkout,
+  streak,
+  workoutHistory
 }: DashboardProps) {
-  const today = new Date().toISOString().slice(0, 10);
-  const latestWorkout = workouts[0];
-  const latestMetric = metrics.length > 0 ? metrics[metrics.length - 1] : undefined;
-  const bestRecord = getTopRecord(records);
-  const goalProgress = Math.min(100, Math.round((completedThisWeek / settings.weeklyGoal) * 100));
-  const selectedPlan = muscleGroups.find((group) => group.id === selectedMuscle) ?? muscleGroups[0];
-  const todayWorkout =
-    workouts.find((workout) => !workout.completed && workout.muscleGroup === selectedMuscle) ??
-    workouts.find((workout) => workout.startedAt === today);
-  const todaySets = todayWorkout?.exercises.flatMap((exercise) => exercise.sets) ?? [];
-  const todayCompletedSets = todaySets.filter((set) => set.done).length;
-  const todayProgress = todaySets.length > 0 ? Math.round((todayCompletedSets / todaySets.length) * 100) : 0;
-  const currentExercise =
-    todayWorkout?.exercises[
-      Math.min(todayWorkout.currentExerciseIndex ?? 0, Math.max(0, todayWorkout.exercises.length - 1))
-    ];
-  const completedWorkoutCount = workouts.filter((workout) => workout.completed).length;
-  const streak = getWorkoutStreak(workouts, today);
-
-  function openMuscleWorkout(muscle: MuscleGroup) {
-    setSelectedMuscle(muscle);
-    setPage('workout');
-  }
+  const totals = activeWorkout ? getWorkoutTotals(activeWorkout) : undefined;
+  const currentGroup = activeWorkout ? getCurrentGroup(activeWorkout) : undefined;
+  const lastWorkout = workoutHistory[0];
+  const elapsed = activeWorkout ? getElapsedMinutes(activeWorkout.startedAt) : 0;
+  const estimatedMinutes = workoutSequence.reduce((sum, group) => sum + group.estimatedMinutes, 0);
+  const modeLabel = settings.mode === 'professional' ? 'Professional Mode' : 'Simple Mode';
+  const nextSuggested = getNextSuggestedWorkout(lastWorkout);
 
   return (
-    <div className="stack">
-      <section className="hero-panel">
+    <div className="stack home-screen">
+      <section className="home-hero">
         <div>
-          <p className="eyebrow">Today</p>
-          <h2>Ready for your next session, {settings.name}?</h2>
-          <p>{todayWorkout ? 'Your guided session is ready to continue.' : 'Choose a target and start a guided session.'}</p>
+          <p className="eyebrow">Gym Companion 2.0</p>
+          <h2>{activeWorkout ? 'Continue your guided session.' : `Ready when you are, ${settings.name}.`}</h2>
+          <p>
+            {activeWorkout
+              ? `${currentGroup?.label ?? 'Next'} is highlighted on the body map. Keep moving one muscle group at a time.`
+              : 'A calm full-body machine workout with the body map as your guide.'}
+          </p>
         </div>
-        <button className="primary-action" onClick={() => setPage('workout')} type="button">
-          {todayWorkout?.guidedStarted ? 'Resume Workout' : 'Start Workout'}
+        <button className="profile-orb" aria-label="Open Profile" onClick={() => setPage('settings')} type="button">
+          <UserCircle size={26} aria-hidden="true" />
+          <span>{modeLabel}</span>
         </button>
       </section>
 
-      <section className="today-workout-card">
-        <div className="today-workout-image">
-          <img
-            alt={`${currentExercise?.name ?? selectedPlan.label} machine`}
-            src={getMachineImage(
-              currentExercise?.name ?? selectedPlan.exercises[0].name,
-              currentExercise?.machine,
-              selectedMuscle
-            )}
-          />
-        </div>
-        <div className="today-workout-content">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">Today&apos;s Workout</p>
-              <h3>{todayWorkout?.title ?? `${selectedPlan.label} Focus`}</h3>
-            </div>
-            <span className="focus-pill">
-              <Zap size={15} />
-              {selectedPlan.label}
-            </span>
-          </div>
-          <p>{currentExercise ? `Up next: ${currentExercise.name}` : selectedPlan.summary}</p>
-          <div className="dashboard-progress">
-            <span style={{ width: `${todayProgress}%` }} />
-          </div>
-          <div className="dashboard-progress-label">
-            <span>
-              {todayCompletedSets} of {todaySets.length || selectedPlan.exercises.reduce((sum, item) => sum + item.sets, 0)} sets
-            </span>
-            <strong>{todayProgress}%</strong>
-          </div>
-        </div>
-      </section>
-
-      <div className="dashboard-metrics">
-        <article>
-          <Dumbbell size={18} />
-          <strong>{completedWorkoutCount}</strong>
-          <span>Completed</span>
-        </article>
-        <article>
-          <Flame size={18} />
-          <strong>{streak}</strong>
-          <span>Day streak</span>
-        </article>
-        <article>
-          <Activity size={18} />
-          <strong>{todayProgress}%</strong>
-          <span>Today</span>
-        </article>
-      </div>
-
-      <section className="body-panel">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">Muscle Map</p>
-            <h3>Choose today&apos;s focus</h3>
-          </div>
-          <span className="focus-pill">
-            <Zap size={15} />
-            {selectedPlan.label}
-          </span>
-        </div>
-        <MuscleBodyMap selectedMuscle={selectedMuscle} onSelectMuscle={openMuscleWorkout} />
-        <div className="muscle-grid">
-          {muscleGroups.map((group) => (
-            <button
-              className={selectedMuscle === group.id ? 'muscle-chip active' : 'muscle-chip'}
-              key={group.id}
-              onClick={() => openMuscleWorkout(group.id)}
-              style={{ '--muscle-color': group.accent } as CSSProperties}
-              type="button"
-            >
-              <strong>{group.label}</strong>
-              <span>{group.summary}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="goal-panel">
-        <div className="goal-ring" style={{ '--progress': `${goalProgress}%` } as CSSProperties}>
-          <span>{goalProgress}%</span>
-        </div>
-        <div>
-          <h3>Weekly Goal</h3>
+      <section className="primary-workout-card">
+        <div className="primary-workout-copy">
+          <span className="mode-pill">{modeLabel}</span>
+          <h3>{activeWorkout ? 'Workout in progress' : 'Full Body'}</h3>
           <p>
-            {completedThisWeek} of {settings.weeklyGoal} workouts completed
+            {activeWorkout
+              ? `${totals?.completedGroups ?? 0} of ${totals?.groups ?? workoutSequence.length} muscle groups completed.`
+              : `${workoutSequence.length} muscle groups, ${estimatedMinutes} minutes, machine-led and easy to follow.`}
           </p>
         </div>
+
+        <div className="home-map-preview">
+          <MuscleBodyMap
+            compact
+            currentGroupId={currentGroup?.id ?? 'legs'}
+            groupStates={getGroupStates(activeWorkout)}
+            selectedGroupId={currentGroup?.id ?? 'legs'}
+            showLegend={false}
+          />
+        </div>
+
+        <div className="workout-card-meta">
+          <span>
+            <Clock3 size={16} aria-hidden="true" />
+            {activeWorkout ? `${elapsed} min elapsed` : `${estimatedMinutes} min planned`}
+          </span>
+          <span>
+            <Dumbbell size={16} aria-hidden="true" />
+            {activeWorkout ? `${totals?.percent ?? 0}% complete` : `${workoutSequence.length} groups`}
+          </span>
+        </div>
+
+        {activeWorkout && (
+          <div className="home-progress" aria-label={`${totals?.percent ?? 0}% workout complete`}>
+            <span style={{ width: `${totals?.percent ?? 0}%` }} />
+          </div>
+        )}
+
+        <button className="primary-action wide" onClick={startWorkout} type="button">
+          {activeWorkout ? 'Continue Workout' : 'Start Workout'}
+          <ArrowRight size={18} aria-hidden="true" />
+        </button>
       </section>
 
-      <div className="stats-grid">
-        <StatCard
-          label="Latest"
-          value={latestWorkout?.title ?? 'No workout'}
-          detail={latestWorkout ? `${latestWorkout.durationMinutes} min` : 'Create your first session'}
-          icon={<CalendarDays size={18} />}
-        />
-        <StatCard
-          label="Body Weight"
-          value={latestMetric ? `${latestMetric.weight} ${settings.unit}` : '-'}
-          detail={latestMetric?.date}
-          icon={<Flame size={18} />}
-        />
-        <StatCard
-          label="Top Record"
-          value={bestRecord ? `${bestRecord.bestWeight} ${settings.unit}` : '-'}
-          detail={bestRecord ? `${bestRecord.exercise} on ${bestRecord.dateAchieved}` : 'Add a PR'}
-          icon={<Trophy size={18} />}
-        />
-      </div>
+      <section className="weekly-overview">
+        <div className="section-heading tight">
+          <div>
+            <p className="eyebrow">Weekly Overview</p>
+            <h3>Your rhythm</h3>
+          </div>
+          <span>{completedThisWeek}/{settings.weeklyGoal}</span>
+        </div>
 
-      <section className="section-block">
-        <div className="section-heading">
-          <h3>Recent Training</h3>
-          <button onClick={() => setPage('records')} type="button">
-            View PRs
+        <div className="overview-list">
+          <article>
+            <Dumbbell size={18} aria-hidden="true" />
+            <div>
+              <strong>{workoutHistory.length}</strong>
+              <span>Completed workouts</span>
+            </div>
+          </article>
+          <article>
+            <Flame size={18} aria-hidden="true" />
+            <div>
+              <strong>{streak}</strong>
+              <span>Current streak</span>
+            </div>
+          </article>
+          <article>
+            <CalendarDays size={18} aria-hidden="true" />
+            <div>
+              <strong>{lastWorkout ? formatDate(lastWorkout.completedAt) : 'No workout yet'}</strong>
+              <span>Last workout</span>
+            </div>
+          </article>
+          <article>
+            <Clock3 size={18} aria-hidden="true" />
+            <div>
+              <strong>{nextSuggested}</strong>
+              <span>Next suggested session</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      {settings.mode === 'professional' && (
+        <section className="pro-home-strip">
+          <div>
+            <p className="eyebrow">Professional Tracking</p>
+            <h3>{records.length > 0 ? `${records.length} exercises tracked` : 'Strength tracking is ready'}</h3>
+            <p>
+              {records.length > 0
+                ? 'Progression charts and personal records are available inside Progress.'
+                : 'Weight history will appear after your first completed Professional Mode workout.'}
+            </p>
+          </div>
+          <button className="secondary-action" onClick={() => setPage('progress')} type="button">
+            View Progress
           </button>
-        </div>
-        <div className="activity-list">
-          {workouts.slice(0, 3).map((workout) => (
-            <article className="activity-row" key={workout.id}>
-              <div>
-                <strong>{workout.title}</strong>
-                <span>{workout.startedAt}</span>
-              </div>
-              <span>{workout.durationMinutes}m</span>
-            </article>
-          ))}
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   );
 }
 
-function getWorkoutStreak(workouts: WorkoutSession[], today: string) {
-  const completedDates = new Set(workouts.filter((workout) => workout.completed).map((workout) => workout.startedAt));
-  const cursor = new Date(`${today}T12:00:00`);
-
-  if (!completedDates.has(today)) {
-    cursor.setDate(cursor.getDate() - 1);
+function getGroupStates(activeWorkout: ActiveWorkout | null) {
+  if (!activeWorkout) {
+    return workoutSequence.reduce(
+      (map, group, index) => ({ ...map, [group.id]: index === 0 ? 'available' : 'future' }),
+      {}
+    );
   }
 
-  let streak = 0;
-  while (completedDates.has(cursor.toISOString().slice(0, 10))) {
-    streak += 1;
-    cursor.setDate(cursor.getDate() - 1);
-  }
+  return activeWorkout.groups.reduce((map, group) => ({ ...map, [group.id]: group.status }), {});
+}
 
-  return streak;
+function getNextSuggestedWorkout(lastWorkout?: CompletedWorkout) {
+  if (!lastWorkout) return 'This week';
+
+  const date = new Date(lastWorkout.completedAt);
+  date.setDate(date.getDate() + 7);
+  return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+}
+
+function formatDate(value: string) {
+  return new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
 }

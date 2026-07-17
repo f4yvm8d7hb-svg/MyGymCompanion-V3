@@ -1,9 +1,9 @@
-import type { BodyMetric, PersonalRecord, ProgressPhoto, Settings, WorkoutSession } from '../types';
+import type { BodyMetric, CompletedWorkout, PersonalRecord, ProgressPhoto, Settings } from '../types';
 
 export type AppDataSnapshot = {
   schemaVersion: 1;
   settings: Settings;
-  workouts: WorkoutSession[];
+  workouts: CompletedWorkout[];
   bodyMetrics: BodyMetric[];
   progressPhotos: ProgressPhoto[];
   strengthRecords: PersonalRecord[];
@@ -33,7 +33,7 @@ export interface NativeShellPort {
 }
 
 export type CoachingContext = {
-  recentWorkouts: WorkoutSession[];
+  recentWorkouts: CompletedWorkout[];
   strengthRecords: PersonalRecord[];
   bodyMetrics: BodyMetric[];
 };

@@ -1,4 +1,10 @@
-export type Page = 'dashboard' | 'workout' | 'progress' | 'records' | 'settings';
+export type Page = 'dashboard' | 'workout' | 'progress' | 'settings';
+
+export type AppMode = 'simple' | 'professional';
+
+export type PaletteId = 'champagneGraphite' | 'softOlive' | 'lavenderSmoke' | 'monochromePearl';
+
+export type FocusGroupId = 'legs' | 'chest' | 'back' | 'shoulders' | 'arms' | 'core';
 
 export type MuscleGroup =
   | 'chest'
@@ -17,30 +23,94 @@ export type MuscleGroup =
   | 'hamstrings'
   | 'calves';
 
+export type ExerciseInstruction = {
+  setup: string;
+  movement: string;
+  breathing: string;
+  safety: string;
+  avoid: string;
+};
+
 export type ExerciseSet = {
   id: string;
-  weight: number;
+  targetReps: number;
   reps: number;
+  weight?: number;
   done: boolean;
+  completedAt?: string;
 };
 
-export type Exercise = {
+export type WorkoutExercise = {
   id: string;
+  templateId: string;
   name: string;
-  machine?: string;
+  machine: string;
+  muscleGroup: FocusGroupId;
+  targetMuscles: string[];
+  instructions: ExerciseInstruction;
   sets: ExerciseSet[];
+  completed: boolean;
+  startedAt?: string;
+  completedAt?: string;
 };
 
-export type WorkoutSession = {
+export type MuscleGroupStatus = 'future' | 'current' | 'available' | 'completed' | 'skipped';
+
+export type WorkoutMuscleGroup = {
+  id: FocusGroupId;
+  label: string;
+  summary: string;
+  estimatedMinutes: number;
+  regions: MuscleGroup[];
+  status: MuscleGroupStatus;
+  exercises: WorkoutExercise[];
+  startedAt?: string;
+  completedAt?: string;
+};
+
+export type RestTimerState = {
+  remainingSeconds: number;
+  durationSeconds: number;
+  isRunning: boolean;
+  lastStartedAt?: string;
+  exerciseId?: string;
+};
+
+export type WorkoutSummary = {
+  durationMinutes: number;
+  muscleGroupsCompleted: number;
+  exercisesCompleted: number;
+  totalSets: number;
+  totalReps: number;
+  totalVolume: number;
+  personalRecords: string[];
+  completedAt: string;
+};
+
+export type ActiveWorkout = {
   id: string;
   title: string;
-  muscleGroup?: MuscleGroup;
+  workoutType: 'Full Body';
   startedAt: string;
-  durationMinutes: number;
-  exercises: Exercise[];
+  modeAtStart: AppMode;
+  currentGroupIndex: number;
+  currentExerciseId?: string;
+  groups: WorkoutMuscleGroup[];
+  restTimer: RestTimerState;
   completed: boolean;
-  guidedStarted?: boolean;
-  currentExerciseIndex?: number;
+  summary?: WorkoutSummary;
+};
+
+export type CompletedWorkout = {
+  id: string;
+  title: string;
+  workoutType: 'Full Body';
+  startedAt: string;
+  completedAt: string;
+  mode: AppMode;
+  durationMinutes: number;
+  groups: WorkoutMuscleGroup[];
+  summary: WorkoutSummary;
 };
 
 export type BodyMetric = {
@@ -63,6 +133,8 @@ export type RecordHistoryPoint = {
   id: string;
   date: string;
   weight: number;
+  reps?: number;
+  volume?: number;
 };
 
 export type PersonalRecord = {
@@ -71,6 +143,7 @@ export type PersonalRecord = {
   currentWeight: number;
   previousWeight: number;
   bestWeight: number;
+  bestReps?: number;
   dateAchieved: string;
   history: RecordHistoryPoint[];
 };
@@ -79,6 +152,9 @@ export type Settings = {
   name: string;
   unit: 'kg' | 'lb';
   weeklyGoal: number;
+  workoutFrequency: string;
   restTimerSeconds: number;
   notifications: boolean;
+  mode: AppMode;
+  palette: PaletteId;
 };

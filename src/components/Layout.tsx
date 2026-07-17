@@ -10,27 +10,31 @@ type LayoutProps = PropsWithChildren<{
 }>;
 
 const titles: Record<Page, string> = {
-  dashboard: 'Dashboard',
+  dashboard: 'Home',
   workout: 'Workout',
   progress: 'Progress',
-  records: 'Records',
   settings: 'Profile'
 };
 
 export default function Layout({ children, page, setPage, settings }: LayoutProps) {
   return (
-    <div className="app-shell">
-      <header className="top-bar">
-        <div>
-          <p className="eyebrow">{appMetadata.appName}</p>
-          <h1>{titles[page]}</h1>
-        </div>
-        <div className="avatar" aria-label={`${settings.name} profile`}>
-          {settings.name.slice(0, 1).toUpperCase()}
-        </div>
-      </header>
-      <main className="page-content">{children}</main>
-      <BottomNav page={page} setPage={setPage} />
+    <div className="app-root" data-mode={settings.mode} data-palette={settings.palette}>
+      <div className="app-shell">
+        <header className="top-bar">
+          <div>
+            <p className="eyebrow">{appMetadata.appName}</p>
+            <h1>{titles[page]}</h1>
+          </div>
+          <div>
+            <span className="mode-badge">{settings.mode === 'professional' ? 'Professional Mode' : 'Simple Mode'}</span>
+            <button className="avatar" aria-label={`${settings.name} profile`} onClick={() => setPage('settings')} type="button">
+              {settings.name.slice(0, 1).toUpperCase()}
+            </button>
+          </div>
+        </header>
+        <main className="page-content">{children}</main>
+        <BottomNav page={page} setPage={setPage} />
+      </div>
     </div>
   );
 }
