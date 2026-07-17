@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mygymcompanion-v5';
+const CACHE_NAME = 'mygymcompanion-v6';
 const APP_SHELL = [
   '/',
   '/index.html',

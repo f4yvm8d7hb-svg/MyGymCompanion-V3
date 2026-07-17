@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Dumbbell, Settings, Trophy } from 'lucide-react';
+import { Activity, BarChart3, Dumbbell, UserCircle } from 'lucide-react';
 import type { Page } from '../types';
 
 type BottomNavProps = {
@@ -10,8 +10,7 @@ const items = [
   { id: 'dashboard', label: 'Home', icon: Activity },
   { id: 'workout', label: 'Workout', icon: Dumbbell },
   { id: 'progress', label: 'Progress', icon: BarChart3 },
-  { id: 'records', label: 'Records', icon: Trophy },
-  { id: 'settings', label: 'Settings', icon: Settings }
+  { id: 'settings', label: 'Profile', icon: UserCircle }
 ] satisfies { id: Page; label: string; icon: typeof Activity }[];
 
 export default function BottomNav({ page, setPage }: BottomNavProps) {

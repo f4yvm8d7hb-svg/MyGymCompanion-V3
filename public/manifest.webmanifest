@@ -1,7 +1,7 @@
 {
-  "name": "MyGymCompanion",
-  "short_name": "GymCompanion",
-  "description": "A mobile-first workout tracking PWA.",
+  "name": "Gym Companion",
+  "short_name": "Gym Companion",
+  "description": "A guided workout application for structured gym sessions.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -1,5 +1,6 @@
 import type { PropsWithChildren } from 'react';
 import BottomNav from './BottomNav';
+import { appMetadata } from '../data/appMetadata';
 import type { Page, Settings } from '../types';
 
 type LayoutProps = PropsWithChildren<{
@@ -13,7 +14,7 @@ const titles: Record<Page, string> = {
   workout: 'Workout',
   progress: 'Progress',
   records: 'Records',
-  settings: 'Settings'
+  settings: 'Profile'
 };
 
 export default function Layout({ children, page, setPage, settings }: LayoutProps) {
@@ -21,7 +22,7 @@ export default function Layout({ children, page, setPage, settings }: LayoutProp
     <div className="app-shell">
       <header className="top-bar">
         <div>
-          <p className="eyebrow">MyGymCompanion</p>
+          <p className="eyebrow">{appMetadata.appName}</p>
           <h1>{titles[page]}</h1>
         </div>
         <div className="avatar" aria-label={`${settings.name} profile`}>
