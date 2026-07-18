@@ -30,6 +30,37 @@ export function getBeforeAfterPhotos(photos: ProgressPhoto[]) {
   };
 }
 
+export function migrateProgressPhotos(value: unknown): ProgressPhoto[] {
+  if (!Array.isArray(value)) return [];
+
+  return value
+    .map((item, index) => {
+      if (!item || typeof item !== 'object') return undefined;
+
+      const record = item as Partial<ProgressPhoto> & {
+        dataUrl?: unknown;
+        image?: unknown;
+        src?: unknown;
+      };
+      const imageDataUrl = firstString(record.imageDataUrl, record.dataUrl, record.image, record.src);
+
+      if (!imageDataUrl?.startsWith('data:image/')) return undefined;
+
+      const date = typeof record.date === 'string' && record.date ? record.date : new Date().toISOString().slice(0, 10);
+      const month =
+        typeof record.month === 'string' && record.month ? record.month : date.slice(0, 7);
+
+      return {
+        id: typeof record.id === 'string' && record.id ? record.id : `migrated-photo-${index}-${date}`,
+        date,
+        month,
+        label: typeof record.label === 'string' && record.label ? record.label : 'Progress Photo',
+        imageDataUrl
+      } satisfies ProgressPhoto;
+    })
+    .filter((photo): photo is ProgressPhoto => Boolean(photo));
+}
+
 export function getMonthlyPhotoReminder(photos: ProgressPhoto[], date = new Date()) {
   const currentMonth = getCurrentMonth(date);
   const hasCurrentMonthPhoto = photos.some((photo) => photo.month === currentMonth);
@@ -44,4 +75,8 @@ export function getMonthlyPhotoReminder(photos: ProgressPhoto[], date = new Date
         ? `Next monthly photo due for ${currentMonth}`
         : `Add your first monthly photo for ${currentMonth}`
   };
+}
+
+function firstString(...values: unknown[]) {
+  return values.find((value): value is string => typeof value === 'string' && value.length > 0);
 }

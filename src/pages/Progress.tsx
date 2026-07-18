@@ -18,7 +18,7 @@ type ProgressProps = {
   workoutHistory: CompletedWorkout[];
 };
 
-type PhotoSlot = 'before' | 'after';
+type PhotoSlot = 'before' | 'current';
 
 export default function Progress({
   metrics,
@@ -40,7 +40,7 @@ export default function Progress({
   const consistency = useMemo(() => buildConsistency(workoutHistory), [workoutHistory]);
   const comparison = useMemo(() => getBeforeAfterPhotos(photos), [photos]);
   const beforePhoto = comparison.before;
-  const afterPhoto = comparison.after?.id === comparison.before?.id ? undefined : comparison.after;
+  const currentPhoto = comparison.after?.id === comparison.before?.id ? undefined : comparison.after;
   const reminder = useMemo(() => getMonthlyPhotoReminder(photos), [photos]);
   const weightPoints = useMemo(() => toChartPoints(metrics, 'weight'), [metrics]);
   const waistPoints = useMemo(() => toChartPoints(metrics, 'waist'), [metrics]);
@@ -76,7 +76,7 @@ export default function Progress({
           id: target?.id ?? crypto.randomUUID(),
           date,
           month: date.slice(0, 7),
-          label: slot === 'before' ? 'Before' : 'After',
+          label: slot === 'before' ? 'Before' : 'Current',
           imageDataUrl
         };
 
@@ -114,8 +114,8 @@ export default function Progress({
       </section>
 
       <BeforeAfterSection
-        afterPhoto={afterPhoto}
         beforePhoto={beforePhoto}
+        currentPhoto={currentPhoto}
         onRemove={removeComparisonPhoto}
         onUpload={upsertComparisonPhoto}
         reminderMessage={reminder.message}
@@ -304,14 +304,14 @@ function EmptyState({ title, text }: { title: string; text: string }) {
 }
 
 function BeforeAfterSection({
-  afterPhoto,
   beforePhoto,
+  currentPhoto,
   onRemove,
   onUpload,
   reminderMessage
 }: {
-  afterPhoto?: ProgressPhoto;
   beforePhoto?: ProgressPhoto;
+  currentPhoto?: ProgressPhoto;
   onRemove: (photo: ProgressPhoto | undefined, label: string) => void;
   onUpload: (slot: PhotoSlot, file?: File) => void;
   reminderMessage: string;
@@ -334,10 +334,10 @@ function BeforeAfterSection({
           photo={beforePhoto}
         />
         <ComparisonPhotoCard
-          label="After"
-          onRemove={() => onRemove(afterPhoto, 'After')}
-          onUpload={(file) => onUpload('after', file)}
-          photo={afterPhoto}
+          label="Current"
+          onRemove={() => onRemove(currentPhoto, 'Current')}
+          onUpload={(file) => onUpload('current', file)}
+          photo={currentPhoto}
         />
       </div>
     </section>

@@ -2,7 +2,9 @@ export type Page = 'dashboard' | 'workout' | 'progress' | 'settings';
 
 export type AppMode = 'simple' | 'professional';
 
-export type PaletteId = 'champagneGraphite' | 'softOlive' | 'lavenderSmoke' | 'monochromePearl';
+export type ThemeFamily = 'champagne' | 'olive' | 'forest' | 'blue' | 'lavender' | 'cocoa' | 'graphite' | 'pearl';
+
+export type ThemeShade = 'dark' | 'deep' | 'balanced' | 'light';
 
 export type FocusGroupId = 'legs' | 'chest' | 'back' | 'shoulders' | 'arms' | 'core';
 
@@ -150,11 +152,13 @@ export type PersonalRecord = {
 
 export type Settings = {
   name: string;
+  avatarImageDataUrl?: string;
   unit: 'kg' | 'lb';
   weeklyGoal: number;
   workoutFrequency: string;
   restTimerSeconds: number;
   notifications: boolean;
   mode: AppMode;
-  palette: PaletteId;
+  themeFamily: ThemeFamily;
+  themeShade: ThemeShade;
 };

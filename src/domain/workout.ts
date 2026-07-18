@@ -14,7 +14,13 @@ import type {
   WorkoutSummary
 } from '../types';
 
-const createId = () => crypto.randomUUID();
+const createId = () => {
+  if (globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID();
+  }
+
+  return `workout-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+};
 
 export function createActiveWorkout(mode: AppMode, restTimerSeconds: number, records: PersonalRecord[]): ActiveWorkout {
   const now = new Date().toISOString();

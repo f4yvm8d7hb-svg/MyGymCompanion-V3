@@ -1,7 +1,8 @@
-import type { PropsWithChildren } from 'react';
+import type { CSSProperties, PropsWithChildren } from 'react';
 import BottomNav from './BottomNav';
+import ProfileAvatar from './ProfileAvatar';
 import { appMetadata } from '../data/appMetadata';
-import { getAvatarLabel } from '../domain/profile';
+import { getThemeCssVariables } from '../data/palettes';
 import type { Page, Settings } from '../types';
 
 type LayoutProps = PropsWithChildren<{
@@ -18,10 +19,16 @@ const titles: Record<Page, string> = {
 };
 
 export default function Layout({ children, page, setPage, settings }: LayoutProps) {
-  const avatarLabel = getAvatarLabel(settings.name);
+  const themeStyle = getThemeCssVariables(settings.themeFamily, settings.themeShade) as CSSProperties;
 
   return (
-    <div className="app-root" data-mode={settings.mode} data-palette={settings.palette}>
+    <div
+      className="app-root"
+      data-mode={settings.mode}
+      data-theme-family={settings.themeFamily}
+      data-theme-shade={settings.themeShade}
+      style={themeStyle}
+    >
       <div className="app-shell">
         <header className="top-bar">
           <div>
@@ -31,7 +38,7 @@ export default function Layout({ children, page, setPage, settings }: LayoutProp
           <div>
             <span className="mode-badge">{settings.mode === 'professional' ? 'Professional Mode' : 'Simple Mode'}</span>
             <button className="avatar" aria-label={`${settings.name} profile`} onClick={() => setPage('settings')} type="button">
-              {avatarLabel}
+              <ProfileAvatar settings={settings} />
             </button>
           </div>
         </header>

@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  Check,
   ChevronRight,
   Database,
   Download,
@@ -9,6 +10,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
+  Upload,
   UserRound
 } from 'lucide-react';
 import { useState } from 'react';
@@ -20,8 +22,8 @@ import {
   formattedVersion
 } from '../data/appMetadata';
 import { defaultMetrics, defaultPhotos, defaultRecords, defaultSettings, defaultWorkoutHistory } from '../data/defaults';
-import { paletteDefinitions } from '../data/palettes';
-import { getAvatarLabel } from '../domain/profile';
+import { familyDefinitions, getThemeDefinition, shadeDefinitions } from '../data/palettes';
+import ProfileAvatar from '../components/ProfileAvatar';
 import type {
   ActiveWorkout,
   AppMode,
@@ -67,7 +69,6 @@ export default function SettingsPage({
   workoutHistory
 }: SettingsProps) {
   const [profileView, setProfileView] = useState<ProfileView>('profile');
-  const avatarLabel = getAvatarLabel(settings.name);
 
   if (profileView === 'about') {
     return <AboutGymCompanion onBack={() => setProfileView('profile')} />;
@@ -75,6 +76,22 @@ export default function SettingsPage({
 
   function updateMode(mode: AppMode) {
     setSettings((current) => ({ ...current, mode }));
+  }
+
+  const selectedTheme = getThemeDefinition(settings.themeFamily, settings.themeShade);
+
+  function updateAvatar(file?: File) {
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setSettings((current) => ({ ...current, avatarImageDataUrl: String(reader.result) }));
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function removeAvatar() {
+    setSettings((current) => ({ ...current, avatarImageDataUrl: undefined }));
   }
 
   function exportData() {
@@ -128,9 +145,7 @@ export default function SettingsPage({
   return (
     <div className="stack profile-screen">
       <section className="profile-hero section-block">
-        <div className="profile-avatar" aria-hidden="true">
-          {avatarLabel}
-        </div>
+        <ProfileAvatar className="profile-avatar-large" settings={settings} />
         <div>
           <p className="eyebrow">Profile</p>
           <h2>{settings.name}</h2>
@@ -147,6 +162,21 @@ export default function SettingsPage({
             <h2>Personal details</h2>
           </div>
           <UserRound size={20} aria-hidden="true" />
+        </div>
+        <div className="profile-avatar-editor">
+          <ProfileAvatar className="profile-avatar-preview" settings={settings} />
+          <div>
+            <label className="profile-photo-action">
+              <Upload size={16} aria-hidden="true" />
+              Upload profile image
+              <input accept="image/*" onChange={(event) => updateAvatar(event.target.files?.[0])} type="file" />
+            </label>
+            {settings.avatarImageDataUrl && (
+              <button className="text-action danger-text" onClick={removeAvatar} type="button">
+                Remove profile image
+              </button>
+            )}
+          </div>
         </div>
         <label>
           Name
@@ -216,30 +246,74 @@ export default function SettingsPage({
         <div className="section-heading">
           <div>
             <p className="eyebrow">Appearance & Palette</p>
-            <h2>Choose a palette</h2>
+            <h2>Choose your theme</h2>
           </div>
           <Palette size={20} aria-hidden="true" />
         </div>
-        <div className="palette-grid" role="radiogroup" aria-label="Application palette">
-          {paletteDefinitions.map((palette) => (
-            <button
-              aria-checked={settings.palette === palette.id}
-              className={settings.palette === palette.id ? 'palette-card active' : 'palette-card'}
-              key={palette.id}
-              onClick={() => setSettings((current) => ({ ...current, palette: palette.id }))}
-              role="radio"
-              type="button"
-            >
-              <span className="palette-preview" aria-hidden="true">
-                {palette.preview.map((colour) => (
-                  <i key={colour} style={{ background: colour }} />
-                ))}
-              </span>
-              <strong>{palette.name}</strong>
-              <small>{palette.description}</small>
-            </button>
-          ))}
+        <div className="theme-control-stack">
+          <div>
+            <div className="setting-subheading">
+              <strong>Colour family</strong>
+              <span>{selectedTheme.name}</span>
+            </div>
+            <div className="theme-family-grid" role="radiogroup" aria-label="Theme colour family">
+              {familyDefinitions.map((family) => (
+                <button
+                  aria-checked={settings.themeFamily === family.id}
+                  className={settings.themeFamily === family.id ? 'theme-family-card active' : 'theme-family-card'}
+                  key={family.id}
+                  onClick={() => setSettings((current) => ({ ...current, themeFamily: family.id }))}
+                  role="radio"
+                  type="button"
+                >
+                  <span className="palette-preview" aria-hidden="true">
+                    {family.preview.map((colour) => (
+                      <i key={colour} style={{ background: colour }} />
+                    ))}
+                  </span>
+                  <span>
+                    <strong>{family.name}</strong>
+                    <small>{family.description}</small>
+                  </span>
+                  {settings.themeFamily === family.id && <Check className="theme-check" size={18} aria-hidden="true" />}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <div className="setting-subheading">
+              <strong>Shade</strong>
+              <span>{selectedTheme.description}</span>
+            </div>
+            <div className="theme-shade-grid" role="radiogroup" aria-label="Theme shade">
+              {shadeDefinitions.map((shade) => {
+                const theme = getThemeDefinition(settings.themeFamily, shade.id);
+
+                return (
+                  <button
+                    aria-checked={settings.themeShade === shade.id}
+                    className={settings.themeShade === shade.id ? 'theme-shade-button active' : 'theme-shade-button'}
+                    key={shade.id}
+                    onClick={() => setSettings((current) => ({ ...current, themeShade: shade.id }))}
+                    role="radio"
+                    type="button"
+                  >
+                    <span className="shade-swatch" aria-hidden="true">
+                      {theme.preview.map((colour) => (
+                        <i key={`${shade.id}-${colour}`} style={{ background: colour }} />
+                      ))}
+                    </span>
+                    <strong>{shade.name}</strong>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
+        <p className="muted-copy">
+          Theme family and shade are saved separately. All 32 combinations use the same semantic design system.
+        </p>
       </section>
 
       <section className="section-block">

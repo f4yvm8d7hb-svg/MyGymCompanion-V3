@@ -1,6 +1,7 @@
-import { ArrowRight, CalendarDays, Clock3, Dumbbell, Flame, UserCircle } from 'lucide-react';
+import { ArrowRight, CalendarDays, Clock3, Dumbbell, Flame } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
 import MuscleBodyMap from '../components/MuscleBodyMap';
+import ProfileAvatar from '../components/ProfileAvatar';
 import { workoutSequence } from '../data/workoutPlan';
 import { getElapsedMinutes, getCurrentGroup, getWorkoutTotals } from '../domain/workout';
 import type { ActiveWorkout, AppMode, CompletedWorkout, Page, PersonalRecord, Settings } from '../types';
@@ -53,7 +54,7 @@ export default function Dashboard({
           </p>
         </div>
         <button className="profile-orb" aria-label="Open Profile" onClick={() => setPage('settings')} type="button">
-          <UserCircle size={26} aria-hidden="true" />
+          <ProfileAvatar settings={settings} />
           <span>{modeLabel}</span>
         </button>
       </section>
@@ -120,7 +121,7 @@ export default function Dashboard({
           </div>
         )}
 
-        <button className="primary-action wide" onClick={startWorkout} type="button">
+        <button className="primary-action wide" data-testid="home-start-workout" onClick={startWorkout} type="button">
           {activeWorkout ? 'Continue Workout' : 'Start Workout'}
           <ArrowRight size={18} aria-hidden="true" />
         </button>

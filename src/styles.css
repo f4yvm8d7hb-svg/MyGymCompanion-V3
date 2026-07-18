@@ -38,6 +38,17 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .app-root {
   min-height: 100vh;
   --background-primary: #0b0b0c;
@@ -64,61 +75,8 @@ button {
   color: var(--text-primary);
 }
 
-.app-root[data-palette="softOlive"] {
-  --background-primary: #0c100c;
-  --background-secondary: #141a13;
-  --surface-primary: rgba(24, 31, 22, 0.84);
-  --surface-secondary: rgba(32, 43, 29, 0.68);
-  --surface-elevated: rgba(48, 61, 42, 0.78);
-  --text-primary: #f4f1e8;
-  --text-secondary: #c8cdb5;
-  --text-muted: #8c967d;
-  --accent-primary: #a9b887;
-  --accent-secondary: #758862;
-  --muscle-current: rgba(169, 184, 135, 0.76);
-  --muscle-completed: rgba(111, 126, 88, 0.88);
-  --muscle-future: rgba(112, 123, 100, 0.22);
-  --success: #b8c69d;
-  --warning: #c2aa72;
-  --danger: #d19084;
-}
-
-.app-root[data-palette="lavenderSmoke"] {
-  --background-primary: #0f0e14;
-  --background-secondary: #17151f;
-  --surface-primary: rgba(31, 28, 40, 0.86);
-  --surface-secondary: rgba(42, 38, 53, 0.68);
-  --surface-elevated: rgba(58, 52, 72, 0.78);
-  --text-primary: #f7f3fb;
-  --text-secondary: #cac1d8;
-  --text-muted: #958ba8;
-  --accent-primary: #b8a9d9;
-  --accent-secondary: #81749d;
-  --muscle-current: rgba(184, 169, 217, 0.76);
-  --muscle-completed: rgba(126, 114, 156, 0.9);
-  --muscle-future: rgba(127, 120, 142, 0.22);
-  --success: #b7c0a6;
-  --warning: #c9ab78;
-  --danger: #d492a1;
-}
-
-.app-root[data-palette="monochromePearl"] {
-  --background-primary: #09090a;
-  --background-secondary: #141416;
-  --surface-primary: rgba(28, 29, 31, 0.88);
-  --surface-secondary: rgba(40, 41, 44, 0.7);
-  --surface-elevated: rgba(58, 58, 60, 0.78);
-  --text-primary: #f5f3ed;
-  --text-secondary: #cdccc8;
-  --text-muted: #9a9995;
-  --accent-primary: #f2f0e8;
-  --accent-secondary: #aaa9a4;
-  --muscle-current: rgba(242, 240, 232, 0.72);
-  --muscle-completed: rgba(167, 166, 160, 0.88);
-  --muscle-future: rgba(130, 130, 128, 0.22);
-  --success: #c9c8bf;
-  --warning: #c6b68c;
-  --danger: #d19b94;
+.app-root[data-theme-shade="light"] {
+  color-scheme: light;
 }
 
 .app-shell {
@@ -212,6 +170,24 @@ button {
   width: 46px;
   height: 46px;
   font-weight: 900;
+  overflow: hidden;
+  padding: 0;
+}
+
+.profile-avatar-visual {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  border-radius: inherit;
+  background: linear-gradient(145deg, var(--accent-primary), var(--accent-secondary));
+  color: var(--background-primary);
+  object-fit: cover;
+  font-weight: 950;
+}
+
+img.profile-avatar-visual {
+  display: block;
 }
 
 .stack {
@@ -291,6 +267,13 @@ button {
   padding: 8px;
 }
 
+.profile-orb .profile-avatar-visual {
+  width: 32px;
+  height: 32px;
+  border-radius: 12px;
+  font-size: 0.86rem;
+}
+
 .profile-orb span {
   color: var(--text-muted);
   font-size: 0.66rem;
@@ -309,7 +292,8 @@ button {
 .photo-remove,
 .sequence-row,
 .mode-card,
-.palette-card {
+.theme-family-card,
+.theme-shade-button {
   transition:
     transform 160ms ease,
     border-color 160ms ease,
@@ -355,6 +339,10 @@ button {
 .text-action:disabled {
   cursor: not-allowed;
   opacity: 0.42;
+}
+
+.danger-text {
+  color: color-mix(in srgb, var(--danger) 82%, var(--text-primary));
 }
 
 .wide {
@@ -472,7 +460,7 @@ summary:focus-visible {
 
 .home-map-preview {
   justify-self: center;
-  width: min(100%, 300px);
+  width: min(100%, 340px);
 }
 
 .weekly-overview .section-heading span {
@@ -557,68 +545,39 @@ summary:focus-visible {
 .atlas-viewport {
   position: relative;
   display: grid;
-  width: min(100%, 300px);
-  height: clamp(420px, 62vh, 520px);
+  width: min(100%, 390px);
+  height: clamp(430px, 68vh, 560px);
   place-items: center;
   margin: 0 auto;
   overflow: hidden;
-  border: 1px solid var(--border-subtle);
-  border-radius: 28px;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--surface-secondary) 62%, transparent), transparent 48%),
-    color-mix(in srgb, var(--background-primary) 72%, var(--surface-secondary));
+  border-radius: 26px;
+  background: color-mix(in srgb, var(--background-primary) 50%, var(--surface-secondary));
 }
 
 .muscle-atlas.compact .atlas-viewport {
-  width: min(100%, 260px);
-  height: clamp(300px, 42vh, 380px);
-  border-radius: 24px;
+  width: min(100%, 340px);
+  height: clamp(320px, 44vh, 380px);
+  border-radius: 22px;
 }
 
-.anatomy-svg {
+.body-highlighter-shell {
   position: relative;
   z-index: 1;
-  display: block;
+  display: grid;
   width: 100%;
   height: 100%;
+  place-items: center;
+  filter: saturate(0.94) contrast(1.04);
 }
 
-.body-silhouette {
-  fill: color-mix(in srgb, var(--surface-elevated) 72%, var(--background-primary));
-  stroke: color-mix(in srgb, var(--text-muted) 34%, transparent);
-  stroke-width: 1.5;
-  vector-effect: non-scaling-stroke;
+.body-highlighter-shell svg {
+  width: auto;
+  max-width: 100%;
+  height: min(100%, 720px);
+  max-height: 100%;
 }
 
-.body-inner {
-  fill: color-mix(in srgb, var(--surface-secondary) 46%, transparent);
-  opacity: 0.68;
-}
-
-.body-face-plane {
-  fill: color-mix(in srgb, var(--surface-primary) 64%, var(--background-primary));
-  stroke: color-mix(in srgb, var(--text-muted) 26%, transparent);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-}
-
-.body-detail-lines path {
-  fill: none;
-  stroke: color-mix(in srgb, var(--text-muted) 36%, transparent);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.2;
-  vector-effect: non-scaling-stroke;
-}
-
-.muscle-region {
-  cursor: pointer;
-  outline: none;
-}
-
-.muscle-region path {
-  stroke: color-mix(in srgb, var(--text-primary) 18%, transparent);
-  stroke-width: 1;
+.body-highlighter-shell path {
   transform-box: fill-box;
   transform-origin: center;
   transition:
@@ -630,63 +589,118 @@ summary:focus-visible {
   vector-effect: non-scaling-stroke;
 }
 
-.muscle-region.future {
-  cursor: not-allowed;
-}
-
-.muscle-region.future path {
-  fill: var(--muscle-future);
-  opacity: 0.28;
-}
-
-.muscle-region.available path {
-  fill: color-mix(in srgb, var(--accent-secondary) 46%, var(--muscle-future));
-  opacity: 0.58;
-}
-
-.muscle-region.current path {
-  fill: var(--muscle-current);
-  opacity: 0.9;
-  stroke: color-mix(in srgb, var(--accent-primary) 82%, white);
-  stroke-width: 1.5;
-  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--accent-primary) 34%, transparent));
-}
-
-.muscle-region.completed path {
-  fill: var(--muscle-completed);
-  opacity: 0.82;
-  stroke: color-mix(in srgb, var(--muscle-completed) 72%, white);
-}
-
-.muscle-region.skipped path {
-  fill: color-mix(in srgb, var(--warning) 58%, var(--muscle-future));
-  opacity: 0.72;
-}
-
-.muscle-region.selected path {
-  stroke-width: 1.75;
-}
-
-.muscle-region:not(.future):focus-visible path,
-.muscle-region:not(.future):hover path {
-  transform: scale(1.015);
+.body-highlighter-shell path[id]:hover {
+  transform: scale(1.012);
   stroke: var(--accent-primary);
 }
 
-.selected-muscle-label {
+.body-highlighter-shell path[id="head"],
+.body-highlighter-shell path[id="hair"],
+.body-highlighter-shell path[id="hands"],
+.body-highlighter-shell path[id="feet"],
+.body-highlighter-shell path[id="ankles"],
+.body-highlighter-shell path[id="knees"],
+.body-highlighter-shell path[id="neck"] {
+  cursor: default;
+  opacity: 0.34;
+}
+
+.anatomy-hit-regions {
   position: absolute;
-  right: 10px;
-  top: 10px;
-  left: 12px;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.anatomy-hit-region {
+  position: absolute;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.anatomy-hit-region:disabled {
+  cursor: default;
+  pointer-events: none;
+}
+
+.anatomy-hit-region:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 3px;
+}
+
+.anatomy-hit-regions.front .legs {
+  left: 33%;
+  top: 54%;
+  width: 34%;
+  height: 36%;
+}
+
+.anatomy-hit-regions.back .legs {
+  left: 32%;
+  top: 50%;
+  width: 36%;
+  height: 40%;
+}
+
+.anatomy-hit-regions.front .chest {
+  left: 36%;
+  top: 25%;
+  width: 28%;
+  height: 13%;
+}
+
+.anatomy-hit-regions.back .back {
+  left: 34%;
+  top: 22%;
+  width: 32%;
+  height: 24%;
+}
+
+.anatomy-hit-regions.front .shoulders,
+.anatomy-hit-regions.back .shoulders {
+  left: 25%;
+  top: 21%;
+  width: 50%;
+  height: 13%;
+}
+
+.anatomy-hit-regions.front .arms,
+.anatomy-hit-regions.back .arms {
+  left: 18%;
+  top: 28%;
+  width: 64%;
+  height: 25%;
+}
+
+.anatomy-hit-regions.front .core {
+  left: 38%;
+  top: 36%;
+  width: 24%;
+  height: 18%;
+}
+
+.anatomy-hit-regions.back .core {
+  left: 38%;
+  top: 40%;
+  width: 24%;
+  height: 16%;
+}
+
+.selected-muscle-label {
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   display: grid;
-  gap: 2px;
+  grid-template-columns: minmax(0, 1fr) auto;
   border: 1px solid var(--border-subtle);
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--background-primary) 76%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface-secondary) 45%, transparent);
   padding: 10px 12px;
   text-align: left;
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
 }
 
 .selected-muscle-label.current {
@@ -832,9 +846,9 @@ summary:focus-visible {
 
 .exercise-list-card {
   display: grid;
-  grid-template-columns: 92px minmax(0, 1fr);
+  grid-template-columns: 1fr;
   gap: 12px;
-  align-items: center;
+  align-items: stretch;
   border: 1px solid var(--border-subtle);
   border-radius: 22px;
   background: color-mix(in srgb, var(--surface-primary) 72%, transparent);
@@ -843,14 +857,6 @@ summary:focus-visible {
 
 .exercise-list-card.complete {
   border-color: color-mix(in srgb, var(--muscle-completed) 52%, transparent);
-}
-
-.exercise-list-card img {
-  width: 92px;
-  height: 92px;
-  border-radius: 16px;
-  object-fit: cover;
-  background: var(--surface-secondary);
 }
 
 .exercise-list-card h3,
@@ -863,11 +869,64 @@ summary:focus-visible {
   font-size: 0.84rem;
 }
 
+.exercise-list-card small {
+  display: block;
+  margin-top: 3px;
+}
+
 .exercise-list-card .secondary-action {
   grid-column: 1 / -1;
 }
 
 .completion-card {
+  text-align: center;
+}
+
+.exercise-photo-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  min-height: 152px;
+}
+
+.exercise-photo-pair.large {
+  min-height: 230px;
+}
+
+.exercise-photo-frame {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 7px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--border-subtle) 92%, transparent);
+  border-radius: 16px;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--surface-primary) 94%, #ffffff),
+    color-mix(in srgb, var(--surface-secondary) 84%, #e8eef5)
+  );
+  padding: 8px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 42%, transparent);
+}
+
+.exercise-photo-frame img {
+  width: 100%;
+  height: 118px;
+  border-radius: 12px;
+  background: #f7f9fc;
+  object-fit: contain;
+}
+
+.exercise-photo-pair.large .exercise-photo-frame img {
+  height: 190px;
+}
+
+.exercise-photo-frame > span {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0;
   text-align: center;
 }
 
@@ -883,12 +942,9 @@ summary:focus-visible {
   min-height: 190px;
 }
 
-.machine-photo img {
-  width: 100%;
-  height: 100%;
+.machine-photo .exercise-photo-pair {
   min-height: inherit;
-  object-fit: cover;
-  filter: saturate(0.78) brightness(0.72);
+  padding: 10px;
 }
 
 .machine-photo-overlay {
@@ -1362,30 +1418,71 @@ select option {
   align-items: center;
 }
 
-.profile-avatar {
-  display: grid;
+.profile-avatar-large,
+.profile-avatar-preview {
   width: 72px;
   height: 72px;
-  place-items: center;
   border-radius: 24px;
-  background: linear-gradient(145deg, var(--accent-primary), var(--accent-secondary));
-  color: var(--background-primary);
   font-size: 1.5rem;
-  font-weight: 950;
 }
 
 .profile-hero span {
   color: var(--text-secondary);
 }
 
+.profile-avatar-editor {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--surface-secondary) 46%, transparent);
+  padding: 12px;
+}
+
+.profile-avatar-preview {
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  font-size: 1.2rem;
+}
+
+.profile-photo-action {
+  display: inline-flex;
+  width: 100%;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-elevated) 58%, transparent);
+  color: var(--text-primary);
+  cursor: pointer;
+  padding: 0 12px;
+  text-align: center;
+}
+
+.profile-photo-action input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .mode-selector,
-.palette-grid {
+.theme-control-stack,
+.theme-family-grid,
+.theme-shade-grid {
   display: grid;
   gap: 10px;
 }
 
 .mode-card,
-.palette-card {
+.theme-family-card,
+.theme-shade-button {
   display: grid;
   gap: 7px;
   min-height: 96px;
@@ -1399,15 +1496,62 @@ select option {
 }
 
 .mode-card span,
-.palette-card small {
+.theme-family-card small,
+.setting-subheading span {
   color: var(--text-secondary);
   line-height: 1.35;
 }
 
 .mode-card.active,
-.palette-card.active {
+.theme-family-card.active,
+.theme-shade-button.active {
   border-color: color-mix(in srgb, var(--accent-primary) 56%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-primary) 24%, transparent);
+}
+
+.theme-control-stack {
+  gap: 18px;
+}
+
+.setting-subheading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.setting-subheading span {
+  max-width: 54%;
+  text-align: right;
+  font-size: 0.78rem;
+}
+
+.theme-family-card {
+  position: relative;
+  min-height: 116px;
+  grid-template-columns: 1fr;
+}
+
+.theme-family-card span:not(.palette-preview) {
+  display: grid;
+  gap: 5px;
+}
+
+.theme-check {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  color: var(--accent-primary);
+}
+
+.theme-shade-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.theme-shade-button {
+  min-height: 88px;
+  align-content: start;
 }
 
 .palette-preview {
@@ -1418,6 +1562,15 @@ select option {
   overflow: hidden;
   border: 1px solid var(--border-subtle);
   border-radius: 999px;
+}
+
+.shade-swatch {
+  display: grid;
+  height: 34px;
+  grid-template-columns: repeat(4, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
 }
 
 .profile-link-row {
@@ -1577,6 +1730,46 @@ select option {
   backdrop-filter: blur(24px);
 }
 
+.update-toast {
+  position: fixed;
+  right: max(14px, var(--safe-right));
+  bottom: calc(92px + var(--safe-bottom));
+  left: max(14px, var(--safe-left));
+  z-index: 30;
+  display: flex;
+  max-width: 760px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 auto;
+  border: 1px solid color-mix(in srgb, var(--accent-primary) 38%, transparent);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--background-primary) 86%, transparent);
+  box-shadow: var(--shadow-soft);
+  color: var(--text-primary);
+  padding: 12px 14px;
+  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
+}
+
+.update-toast span {
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.update-toast button {
+  min-height: 38px;
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+  color: var(--background-primary);
+  cursor: pointer;
+  padding: 0 12px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
 .nav-item {
   display: grid;
   min-width: 0;
@@ -1615,6 +1808,16 @@ select option {
   }
 }
 
+@keyframes muscle-breathe {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent-primary) 25%, transparent));
+  }
+  50% {
+    filter: drop-shadow(0 0 16px color-mix(in srgb, var(--accent-primary) 42%, transparent));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1635,7 +1838,7 @@ select option {
   }
 
   .primary-workout-card {
-    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-columns: minmax(0, 1fr) 340px;
     align-items: center;
   }
 
@@ -1654,24 +1857,34 @@ select option {
 
   .progress-chart-grid,
   .input-row,
-  .palette-grid {
+  .theme-family-grid {
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .exercise-list-card {
-    grid-template-columns: 112px minmax(0, 1fr) auto;
+  .theme-shade-grid {
+    grid-template-columns: repeat(4, 1fr);
   }
 
-  .exercise-list-card img {
-    width: 112px;
-    height: 112px;
+  .exercise-list-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .exercise-list-card .exercise-photo-pair {
+    grid-column: 1 / -1;
   }
 
   .exercise-list-card .secondary-action {
-    grid-column: auto;
+    grid-column: 2;
+    align-self: end;
   }
 
   .bottom-nav {
+    left: 50%;
+    width: min(calc(100% - 48px), 760px);
+    transform: translateX(-50%);
+  }
+
+  .update-toast {
     left: 50%;
     width: min(calc(100% - 48px), 760px);
     transform: translateX(-50%);

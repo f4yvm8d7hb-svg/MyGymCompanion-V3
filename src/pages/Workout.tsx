@@ -16,7 +16,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import MuscleBodyMap from '../components/MuscleBodyMap';
-import { getMachineImage } from '../data/machineImages';
+import { getExerciseMedia } from '../data/machineImages';
 import { workoutSequence } from '../data/workoutPlan';
 import {
   completeMuscleGroup,
@@ -59,6 +59,51 @@ type WorkoutProps = {
 };
 
 type WorkoutView = 'map' | 'group' | 'exercise' | 'summary';
+
+function ExercisePhotoPair({
+  exerciseId,
+  exerciseName,
+  large = false,
+  machine
+}: {
+  exerciseId: string;
+  exerciseName: string;
+  large?: boolean;
+  machine: string;
+}) {
+  const media = getExerciseMedia(exerciseId);
+
+  if (!media) return null;
+
+  return (
+    <figure className={large ? 'exercise-photo-pair large' : 'exercise-photo-pair'}>
+      <span className="exercise-photo-frame">
+        <img
+          alt={`Start position for ${exerciseName} on ${machine}`}
+          decoding="async"
+          loading={large ? 'eager' : 'lazy'}
+          src={media.start.path}
+          onError={(event) => {
+            event.currentTarget.style.display = 'none';
+          }}
+        />
+        <span>Start</span>
+      </span>
+      <span className="exercise-photo-frame">
+        <img
+          alt={`Finish position for ${exerciseName} on ${machine}`}
+          decoding="async"
+          loading={large ? 'eager' : 'lazy'}
+          src={media.finish.path}
+          onError={(event) => {
+            event.currentTarget.style.display = 'none';
+          }}
+        />
+        <span>Finish</span>
+      </span>
+    </figure>
+  );
+}
 
 export default function Workout({
   activeWorkout,
@@ -105,8 +150,21 @@ export default function Workout({
     () => activeWorkout?.groups.reduce((map, group) => ({ ...map, [group.id]: group.status }), {}) ?? {},
     [activeWorkout]
   );
+  const previewGroupStates = useMemo(
+    () =>
+      workoutSequence.reduce(
+        (map, group, index) => ({
+          ...map,
+          [group.id]: index === 0 ? 'current' : 'future'
+        }),
+        {} as Record<FocusGroupId, WorkoutMuscleGroup['status']>
+      ),
+    []
+  );
   const selectedGroup = activeWorkout ? getGroup(activeWorkout, selectedGroupId) : undefined;
   const selectedExercise = activeWorkout ? getExercise(activeWorkout, selectedExerciseId) : undefined;
+  const previewGroup = workoutSequence.find((group) => group.id === selectedGroupId) ?? workoutSequence[0];
+  const visibleWorkoutGroup = selectedGroup ?? currentGroup;
   const elapsedMinutes = activeWorkout ? getElapsedMinutes(activeWorkout.startedAt) : 0;
   const allGroupsComplete = Boolean(activeWorkout && activeWorkout.groups.every((group) => group.status === 'completed'));
 
@@ -121,13 +179,19 @@ export default function Workout({
   }
 
   function selectGroup(groupId: FocusGroupId) {
-    if (!activeWorkout) return;
+    if (!activeWorkout) {
+      if ((previewGroupStates[groupId] ?? 'future') === 'future') return;
+      setSelectedGroupId(groupId);
+      setView('map');
+      return;
+    }
+
     const group = getGroup(activeWorkout, groupId);
     if (!group || group.status === 'future') return;
 
     setSelectedGroupId(groupId);
     setSelectedExerciseId(getNextIncompleteExercise(group)?.id);
-    setView('group');
+    setView('map');
   }
 
   function openExercise(exercise: WorkoutExercise) {
@@ -214,12 +278,20 @@ export default function Workout({
               Follow the highlighted body map from Legs through Core. Every set is saved locally as soon as you complete it.
             </p>
           </div>
-          <MuscleBodyMap compact currentGroupId="legs" selectedGroupId="legs" showLegend={false} />
+          <MuscleBodyMap
+            currentGroupId="legs"
+            groupStates={previewGroupStates}
+            onSelectGroup={selectGroup}
+            selectedGroupId={selectedGroupId}
+            showLegend={false}
+          />
           <button className="primary-action wide" data-testid="home-start-workout" onClick={startWorkout} type="button">
             Start Workout
             <ArrowRight size={18} aria-hidden="true" />
           </button>
         </section>
+
+        <PlannedGroupPreview group={previewGroup} onStartWorkout={startWorkout} />
 
         <section className="sequence-card">
           {workoutSequence.map((group, index) => (
@@ -310,15 +382,27 @@ export default function Workout({
             <p className="eyebrow">Body Map</p>
             <h3>Tap the highlighted region</h3>
           </div>
-          <span className="focus-pill">{currentGroup?.label ?? 'Legs'}</span>
+          <span className="focus-pill">{visibleWorkoutGroup?.label ?? currentGroup?.label ?? 'Legs'}</span>
         </div>
         <MuscleBodyMap
           currentGroupId={currentGroup?.id ?? 'legs'}
           groupStates={groupStates}
           onSelectGroup={selectGroup}
-          selectedGroupId={currentGroup?.id ?? 'legs'}
+          selectedGroupId={visibleWorkoutGroup?.id ?? currentGroup?.id ?? 'legs'}
         />
       </section>
+
+      {visibleWorkoutGroup && (
+        <MuscleGroupDetail
+          group={visibleWorkoutGroup}
+          mode={settings.mode}
+          onCompleteGroup={() => finishGroup(visibleWorkoutGroup)}
+          onOpenExercise={openExercise}
+          records={records}
+          showBackLink={false}
+          unit={settings.unit}
+        />
+      )}
 
       <section className="sequence-card">
         {activeWorkout.groups.map((group, index) => (
@@ -344,6 +428,43 @@ export default function Workout({
   );
 }
 
+function PlannedGroupPreview({
+  group,
+  onStartWorkout
+}: {
+  group: (typeof workoutSequence)[number];
+  onStartWorkout: () => void;
+}) {
+  return (
+    <section className="section-block group-hero">
+      <div>
+        <p className="eyebrow">Exercise Preview</p>
+        <h2>{group.label}</h2>
+        <p>{group.summary}</p>
+      </div>
+
+      <div className="exercise-list">
+        {group.exercises.map((exercise) => (
+          <article className="exercise-list-card" key={exercise.id}>
+            <ExercisePhotoPair exerciseId={exercise.id} exerciseName={exercise.name} machine={exercise.machine} />
+            <div>
+              <span>{exercise.machine}</span>
+              <h3>{exercise.name}</h3>
+              <p>{exercise.targetMuscles.join(' / ')}</p>
+              <small>
+                0 of {exercise.sets} sets · target {exercise.reps} reps
+              </small>
+            </div>
+            <button className="secondary-action" onClick={onStartWorkout} type="button">
+              Start Workout
+            </button>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function MuscleGroupDetail({
   group,
   mode,
@@ -351,24 +472,28 @@ function MuscleGroupDetail({
   onCompleteGroup,
   onOpenExercise,
   records,
+  showBackLink = true,
   unit
 }: {
   group: WorkoutMuscleGroup;
   mode: Settings['mode'];
-  onBack: () => void;
+  onBack?: () => void;
   onCompleteGroup: () => void;
   onOpenExercise: (exercise: WorkoutExercise) => void;
   records: PersonalRecord[];
+  showBackLink?: boolean;
   unit: Settings['unit'];
 }) {
   const complete = group.exercises.every((exercise) => exercise.completed);
 
   return (
     <div className="stack group-detail-screen">
-      <button className="back-link" onClick={onBack} type="button">
-        <ArrowLeft size={18} aria-hidden="true" />
-        Body Map
-      </button>
+      {showBackLink && onBack && (
+        <button className="back-link" onClick={onBack} type="button">
+          <ArrowLeft size={18} aria-hidden="true" />
+          Body Map
+        </button>
+      )}
 
       <section className="section-block group-hero">
         <div>
@@ -386,12 +511,10 @@ function MuscleGroupDetail({
 
           return (
             <article className={exercise.completed ? 'exercise-list-card complete' : 'exercise-list-card'} key={exercise.id}>
-              <img
-                alt={`${exercise.name} machine`}
-                src={getMachineImage(exercise.name, exercise.machine, group.id)}
-                onError={(event) => {
-                  event.currentTarget.style.display = 'none';
-                }}
+              <ExercisePhotoPair
+                exerciseId={exercise.templateId}
+                exerciseName={exercise.name}
+                machine={exercise.machine}
               />
               <div>
                 <span>{exercise.machine}</span>
@@ -482,17 +605,12 @@ function ExerciseExecution({
 
       <section className="exercise-execution-card">
         <div className="machine-photo large">
-          <img
-            alt={`${exercise.name} machine`}
-            src={getMachineImage(exercise.name, exercise.machine, group.id)}
-            onError={(event) => {
-              event.currentTarget.style.display = 'none';
-            }}
+          <ExercisePhotoPair
+            exerciseId={exercise.templateId}
+            exerciseName={exercise.name}
+            large
+            machine={exercise.machine}
           />
-          <div className="machine-photo-overlay">
-            <span>{group.label}</span>
-            <strong>{exercise.name}</strong>
-          </div>
         </div>
 
         <div className="exercise-title-row">
