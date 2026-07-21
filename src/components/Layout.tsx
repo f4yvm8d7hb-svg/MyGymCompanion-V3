@@ -19,14 +19,14 @@ const titles: Record<Page, string> = {
 };
 
 export default function Layout({ children, page, setPage, settings }: LayoutProps) {
-  const themeStyle = getThemeCssVariables(settings.themeFamily, settings.themeShade) as CSSProperties;
+  const themeStyle = getThemeCssVariables(settings.themeId) as CSSProperties;
 
   return (
     <div
       className="app-root"
       data-mode={settings.mode}
-      data-theme-family={settings.themeFamily}
-      data-theme-shade={settings.themeShade}
+      data-theme={settings.themeId}
+      data-theme-light={settings.themeId === 'pearl-sage' ? 'true' : 'false'}
       style={themeStyle}
     >
       <div className="app-shell">

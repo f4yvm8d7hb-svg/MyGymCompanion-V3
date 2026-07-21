@@ -1,12 +1,13 @@
-import type { BodyMetric, CompletedWorkout, PersonalRecord, ProgressPhoto, Settings } from '../types';
+import type { BodyMetric, CompletedWorkout, GymCompanionV3Data, PersonalRecord, ProgressPhoto, Settings } from '../types';
 
 export type AppDataSnapshot = {
-  schemaVersion: 1;
+  schemaVersion: 3;
   settings: Settings;
   workouts: CompletedWorkout[];
   bodyMetrics: BodyMetric[];
   progressPhotos: ProgressPhoto[];
   strengthRecords: PersonalRecord[];
+  version3: GymCompanionV3Data;
   updatedAt: string;
 };
 

@@ -8,6 +8,7 @@ import type {
   FocusGroupId,
   MuscleGroupStatus,
   PersonalRecord,
+  PlanDay,
   RestTimerState,
   WorkoutExercise,
   WorkoutMuscleGroup,
@@ -22,17 +23,26 @@ const createId = () => {
   return `workout-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 };
 
-export function createActiveWorkout(mode: AppMode, restTimerSeconds: number, records: PersonalRecord[]): ActiveWorkout {
+export function createActiveWorkout(
+  mode: AppMode,
+  restTimerSeconds: number,
+  records: PersonalRecord[],
+  planDay?: PlanDay,
+  exerciseNotes: Record<string, string> = {}
+): ActiveWorkout {
   const now = new Date().toISOString();
+  const plannedGroups = planDay
+    ? workoutSequence.filter((group) => planDay.muscleGroups.includes(group.id))
+    : workoutSequence;
 
   return {
     id: createId(),
-    title: 'Full Body Workout',
+    title: planDay?.name ? `${planDay.name} Workout` : 'Full Body Workout',
     workoutType: 'Full Body',
     startedAt: now,
     modeAtStart: mode,
     currentGroupIndex: 0,
-    groups: workoutSequence.map((group, groupIndex) => ({
+    groups: plannedGroups.map((group, groupIndex) => ({
       id: group.id,
       label: group.label,
       summary: group.summary,
@@ -40,7 +50,10 @@ export function createActiveWorkout(mode: AppMode, restTimerSeconds: number, rec
       regions: group.regions,
       status: groupIndex === 0 ? 'current' : 'future',
       startedAt: groupIndex === 0 ? now : undefined,
-      exercises: group.exercises.map((exercise) => {
+      exercises: group.exercises
+        .filter((exercise) => !planDay || planDay.exercises.some((item) => item.exerciseId === exercise.id))
+        .map((exercise) => {
+        const planExercise = planDay?.exercises.find((item) => item.exerciseId === exercise.id);
         const previous = getPreviousResult(records, exercise.name);
         const startWeight = previous?.currentWeight ?? exercise.startWeight;
 
@@ -53,10 +66,15 @@ export function createActiveWorkout(mode: AppMode, restTimerSeconds: number, rec
           targetMuscles: exercise.targetMuscles,
           instructions: exercise.instructions,
           completed: false,
-          sets: Array.from({ length: exercise.sets }, () => ({
+          note: exerciseNotes[exercise.id] ?? '',
+          repMin: planExercise?.repMin ?? Math.max(1, exercise.reps - 2),
+          repMax: planExercise?.repMax ?? exercise.reps,
+          restSeconds: planExercise?.restSeconds ?? restTimerSeconds,
+          minimumIncrementKg: planExercise?.minimumIncrementKg ?? 2.5,
+          sets: Array.from({ length: planExercise?.sets ?? exercise.sets }, () => ({
             id: createId(),
-            targetReps: exercise.reps,
-            reps: exercise.reps,
+            targetReps: planExercise?.repMax ?? exercise.reps,
+            reps: planExercise?.repMax ?? exercise.reps,
             weight: startWeight,
             done: false
           }))
@@ -89,7 +107,7 @@ export function getExercise(workout: ActiveWorkout, exerciseId?: string) {
 }
 
 export function getNextIncompleteExercise(group: WorkoutMuscleGroup) {
-  return group.exercises.find((exercise) => !exercise.completed) ?? group.exercises[0];
+  return group.exercises.find((exercise) => !exercise.completed && !exercise.skipped) ?? group.exercises[0];
 }
 
 export function getWorkoutTotals(workout: ActiveWorkout | CompletedWorkout) {

@@ -28,7 +28,12 @@ const statusLabels: Record<MuscleGroupStatus, string> = {
   available: 'Available',
   completed: 'Completed',
   current: 'Current muscle group',
+  fatigued: 'Fatigued',
   future: 'Future',
+  ready: 'Ready',
+  recovering: 'Recovering',
+  scheduled: 'Scheduled',
+  unknown: 'Unknown',
   skipped: 'Skipped'
 };
 
@@ -227,6 +232,46 @@ function getPartStyles(status: MuscleGroupStatus, selected: boolean): NonNullabl
     return {
       fill: 'color-mix(in srgb, var(--accent-secondary) 42%, var(--muscle-future))',
       stroke: 'color-mix(in srgb, var(--accent-secondary) 42%, transparent)',
+      strokeWidth
+    };
+  }
+
+  if (status === 'scheduled') {
+    return {
+      fill: 'var(--muscle-scheduled)',
+      stroke: 'color-mix(in srgb, var(--muscle-scheduled) 74%, var(--text-primary))',
+      strokeWidth
+    };
+  }
+
+  if (status === 'ready') {
+    return {
+      fill: 'var(--muscle-ready)',
+      stroke: 'color-mix(in srgb, var(--muscle-ready) 72%, var(--text-primary))',
+      strokeWidth
+    };
+  }
+
+  if (status === 'recovering') {
+    return {
+      fill: 'var(--muscle-recovering)',
+      stroke: 'color-mix(in srgb, var(--muscle-recovering) 72%, var(--text-primary))',
+      strokeWidth
+    };
+  }
+
+  if (status === 'fatigued') {
+    return {
+      fill: 'var(--muscle-fatigued)',
+      stroke: 'color-mix(in srgb, var(--muscle-fatigued) 72%, var(--text-primary))',
+      strokeWidth
+    };
+  }
+
+  if (status === 'unknown') {
+    return {
+      fill: 'var(--muscle-unknown)',
+      stroke: 'color-mix(in srgb, var(--text-secondary) 34%, transparent)',
       strokeWidth
     };
   }

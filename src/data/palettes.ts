@@ -1,348 +1,212 @@
-import type { ThemeFamily, ThemeShade } from '../types';
+import type { ThemeId } from '../types';
 
-type Rgb = readonly [number, number, number];
-
-export type ThemeTokenName =
-  | '--background-primary'
-  | '--background-secondary'
-  | '--surface-primary'
-  | '--surface-secondary'
-  | '--surface-elevated'
-  | '--text-primary'
-  | '--text-secondary'
-  | '--text-muted'
-  | '--accent-primary'
-  | '--accent-secondary'
-  | '--muscle-current'
-  | '--muscle-completed'
-  | '--muscle-future'
-  | '--success'
-  | '--warning'
-  | '--danger'
-  | '--border-subtle'
-  | '--shadow-soft';
-
-export type ThemeTokens = Record<ThemeTokenName, string>;
-
-export type ThemeFamilyDefinition = {
-  id: ThemeFamily;
-  name: string;
-  description: string;
-  preview: string[];
-};
-
-export type ThemeShadeDefinition = {
-  id: ThemeShade;
-  name: string;
-  description: string;
-};
-
-type ThemeFamilyCore = ThemeFamilyDefinition & {
-  dark: Rgb;
-  mid: Rgb;
-  light: Rgb;
-  accent: Rgb;
-  accentSecondary: Rgb;
-  completed: Rgb;
-  success: Rgb;
-  warning: Rgb;
-  danger: Rgb;
-};
-
-type ShadeProfile = ThemeShadeDefinition & {
-  isLight: boolean;
-  depth: number;
-  glow: number;
-};
+export type ThemeTokens = Record<string, string>;
 
 export type ThemeDefinition = {
-  id: `${ThemeFamily}-${ThemeShade}`;
-  family: ThemeFamily;
-  shade: ThemeShade;
+  id: ThemeId;
   name: string;
   description: string;
+  light: boolean;
   preview: string[];
   tokens: ThemeTokens;
 };
 
-export const familyDefinitions: ThemeFamilyCore[] = [
-  {
-    id: 'champagne',
-    name: 'Champagne Graphite',
-    description: 'Warm graphite surfaces with a soft champagne accent.',
-    preview: ['#0b0b0c', '#24211d', '#d6c08d', '#8f7e58'],
-    dark: [14, 13, 12],
-    mid: [54, 49, 41],
-    light: [235, 226, 210],
-    accent: [214, 192, 141],
-    accentSecondary: [156, 138, 97],
-    completed: [147, 132, 92],
-    success: [180, 196, 154],
-    warning: [214, 178, 106],
-    danger: [216, 140, 130]
-  },
-  {
-    id: 'olive',
-    name: 'Soft Olive',
-    description: 'Deep olive contrast with calm botanical highlights.',
-    preview: ['#0c100c', '#1d2919', '#a9b887', '#6f7e58'],
-    dark: [12, 16, 12],
-    mid: [45, 59, 39],
-    light: [223, 229, 211],
-    accent: [169, 184, 135],
-    accentSecondary: [117, 136, 98],
-    completed: [111, 126, 88],
-    success: [184, 198, 157],
-    warning: [194, 170, 114],
-    danger: [209, 144, 132]
-  },
-  {
-    id: 'forest',
-    name: 'Forest Slate',
-    description: 'Charcoal forest surfaces with muted mineral green.',
-    preview: ['#08100f', '#162923', '#8fb8a4', '#527d6a'],
-    dark: [8, 16, 15],
-    mid: [34, 59, 51],
-    light: [211, 226, 219],
-    accent: [143, 184, 164],
-    accentSecondary: [82, 125, 106],
-    completed: [91, 136, 116],
-    success: [158, 201, 174],
-    warning: [207, 177, 112],
-    danger: [205, 130, 128]
-  },
-  {
-    id: 'blue',
-    name: 'Atlantic Blue',
-    description: 'Quiet deep blue with a refined training accent.',
-    preview: ['#081019', '#14273a', '#91b8d9', '#4e7fa8'],
-    dark: [8, 16, 25],
-    mid: [30, 54, 79],
-    light: [214, 226, 237],
-    accent: [145, 184, 217],
-    accentSecondary: [78, 127, 168],
-    completed: [86, 129, 165],
-    success: [159, 194, 171],
-    warning: [209, 177, 110],
-    danger: [210, 136, 142]
-  },
-  {
-    id: 'lavender',
-    name: 'Lavender Smoke',
-    description: 'Smoked charcoal with muted lavender and silver tones.',
-    preview: ['#100e15', '#292333', '#b8a9d9', '#7e729c'],
-    dark: [16, 14, 21],
-    mid: [58, 52, 72],
-    light: [228, 221, 236],
-    accent: [184, 169, 217],
-    accentSecondary: [126, 114, 156],
-    completed: [126, 114, 156],
-    success: [183, 192, 166],
-    warning: [201, 171, 120],
-    danger: [212, 146, 161]
-  },
-  {
-    id: 'cocoa',
-    name: 'Cocoa Bronze',
-    description: 'Soft cocoa depth with aged bronze highlights.',
-    preview: ['#130d0b', '#30211b', '#c7a173', '#8d6644'],
-    dark: [19, 13, 11],
-    mid: [72, 48, 37],
-    light: [233, 221, 211],
-    accent: [199, 161, 115],
-    accentSecondary: [141, 102, 68],
-    completed: [145, 106, 72],
-    success: [177, 194, 153],
-    warning: [216, 175, 98],
-    danger: [218, 133, 124]
-  },
-  {
-    id: 'graphite',
-    name: 'Graphite Steel',
-    description: 'Neutral graphite with cool steel accents.',
-    preview: ['#090a0c', '#20242b', '#b2bfcb', '#737f8d'],
-    dark: [9, 10, 12],
-    mid: [43, 48, 57],
-    light: [225, 229, 233],
-    accent: [178, 191, 203],
-    accentSecondary: [115, 127, 141],
-    completed: [122, 132, 145],
-    success: [174, 196, 170],
-    warning: [205, 176, 118],
-    danger: [207, 139, 136]
-  },
-  {
-    id: 'pearl',
-    name: 'Monochrome Pearl',
-    description: 'Clean monochrome surfaces with pearlescent contrast.',
-    preview: ['#09090a', '#232426', '#f2f0e8', '#a7a6a0'],
-    dark: [9, 9, 10],
-    mid: [56, 56, 58],
-    light: [242, 240, 232],
-    accent: [242, 240, 232],
-    accentSecondary: [167, 166, 160],
-    completed: [167, 166, 160],
-    success: [201, 200, 191],
-    warning: [198, 182, 140],
-    danger: [209, 155, 148]
-  }
-];
-
-export const shadeDefinitions: ShadeProfile[] = [
-  {
-    id: 'dark',
-    name: 'Dark',
-    description: 'Maximum depth for late training sessions.',
-    isLight: false,
-    depth: 0.18,
-    glow: 0.32
-  },
-  {
-    id: 'deep',
-    name: 'Deep',
-    description: 'Dark surfaces with a little more detail.',
-    isLight: false,
-    depth: 0.28,
-    glow: 0.28
-  },
-  {
-    id: 'balanced',
-    name: 'Balanced',
-    description: 'Default contrast for everyday use.',
-    isLight: false,
-    depth: 0.38,
-    glow: 0.24
-  },
-  {
-    id: 'light',
-    name: 'Light',
-    description: 'A calm lighter treatment with the same palette character.',
-    isLight: true,
-    depth: 0.78,
-    glow: 0.16
-  }
-];
-
-export const defaultThemeFamily: ThemeFamily = 'champagne';
-export const defaultThemeShade: ThemeShade = 'balanced';
-
-const legacyPaletteMap: Record<string, { family: ThemeFamily; shade: ThemeShade }> = {
-  champagneGraphite: { family: 'champagne', shade: 'balanced' },
-  softOlive: { family: 'olive', shade: 'balanced' },
-  lavenderSmoke: { family: 'lavender', shade: 'balanced' },
-  monochromePearl: { family: 'pearl', shade: 'balanced' }
+type ThemeSeed = {
+  id: ThemeId;
+  name: string;
+  description: string;
+  bg: string;
+  surface: string;
+  elevated: string;
+  border: string;
+  text: string;
+  secondary: string;
+  accent: string;
+  accentStrong: string;
+  secondaryAccent?: string;
+  success: string;
+  warning: string;
+  danger: string;
+  muscleCurrent: string;
+  muscleCompleted: string;
+  muscleFuture: string;
+  light?: boolean;
 };
 
-export const themeDefinitions: ThemeDefinition[] = familyDefinitions.flatMap((family) =>
-  shadeDefinitions.map((shade) => {
-    const tokens = buildThemeTokens(family, shade);
-
-    return {
-      id: `${family.id}-${shade.id}`,
-      family: family.id,
-      shade: shade.id,
-      name: `${family.name} ${shade.name}`,
-      description: `${family.description} ${shade.description}`,
-      preview: [
-        tokens['--background-primary'],
-        tokens['--surface-elevated'],
-        tokens['--accent-primary'],
-        tokens['--accent-secondary']
-      ],
-      tokens
-    };
-  })
-);
-
-export function normalizeThemeFamily(value: unknown): ThemeFamily {
-  return familyDefinitions.some((family) => family.id === value) ? (value as ThemeFamily) : defaultThemeFamily;
-}
-
-export function normalizeThemeShade(value: unknown): ThemeShade {
-  return shadeDefinitions.some((shade) => shade.id === value) ? (value as ThemeShade) : defaultThemeShade;
-}
-
-export function migrateLegacyPalette(value: unknown) {
-  return typeof value === 'string' ? legacyPaletteMap[value] : undefined;
-}
-
-export function getThemeDefinition(family: unknown, shade: unknown): ThemeDefinition {
-  const normalizedFamily = normalizeThemeFamily(family);
-  const normalizedShade = normalizeThemeShade(shade);
-
-  return (
-    themeDefinitions.find((theme) => theme.family === normalizedFamily && theme.shade === normalizedShade) ??
-    themeDefinitions[0]
-  );
-}
-
-export function getThemeCssVariables(family: unknown, shade: unknown) {
-  return getThemeDefinition(family, shade).tokens;
-}
-
-function buildThemeTokens(family: ThemeFamilyCore, shade: ShadeProfile): ThemeTokens {
-  if (shade.isLight) {
-    return {
-      '--background-primary': hex(mix([250, 249, 246], family.light, 0.42)),
-      '--background-secondary': hex(mix([238, 236, 230], family.light, 0.5)),
-      '--surface-primary': rgba(mix([255, 255, 255], family.light, 0.48), 0.82),
-      '--surface-secondary': rgba(mix([248, 247, 243], family.light, 0.58), 0.7),
-      '--surface-elevated': rgba(mix([239, 236, 229], family.light, 0.74), 0.92),
-      '--text-primary': hex(mix([15, 15, 16], family.dark, 0.35)),
-      '--text-secondary': hex(mix([75, 72, 68], family.mid, 0.24)),
-      '--text-muted': hex(mix([119, 114, 106], family.mid, 0.22)),
-      '--accent-primary': hex(mix(family.accent, family.mid, 0.2)),
-      '--accent-secondary': hex(mix(family.accentSecondary, family.dark, 0.12)),
-      '--muscle-current': rgba(mix(family.accent, family.mid, 0.15), 0.76),
-      '--muscle-completed': rgba(family.completed, 0.74),
-      '--muscle-future': rgba(mix([171, 168, 160], family.mid, 0.28), 0.24),
-      '--success': hex(mix(family.success, family.mid, 0.12)),
-      '--warning': hex(mix(family.warning, family.mid, 0.1)),
-      '--danger': hex(mix(family.danger, family.mid, 0.12)),
-      '--border-subtle': 'rgba(20, 20, 22, 0.12)',
-      '--shadow-soft': '0 22px 70px rgba(26, 24, 22, 0.16)'
-    };
+const seeds: ThemeSeed[] = [
+  {
+    id: 'graphite-gold',
+    name: 'Graphite Gold',
+    description: 'Premium black with warm, restrained gold.',
+    bg: '#0E0F11',
+    surface: '#17191D',
+    elevated: '#202329',
+    border: '#34373E',
+    text: '#F4F1E8',
+    secondary: '#AAA69C',
+    accent: '#D4A95F',
+    accentStrong: '#A97D38',
+    success: '#7FAF93',
+    warning: '#D19B5A',
+    danger: '#C87575',
+    muscleCurrent: '#D4A95F',
+    muscleCompleted: '#7FAF93',
+    muscleFuture: '#55585F'
+  },
+  {
+    id: 'forest-stone',
+    name: 'Forest Stone',
+    description: 'Dark forest, mineral stone and soft sage.',
+    bg: '#0D1210',
+    surface: '#151C18',
+    elevated: '#1D2822',
+    border: '#304038',
+    text: '#ECF2EE',
+    secondary: '#9EADA4',
+    accent: '#8FB39B',
+    accentStrong: '#5D806B',
+    success: '#A6C7A8',
+    warning: '#C5A56A',
+    danger: '#C27A72',
+    muscleCurrent: '#9FC3A9',
+    muscleCompleted: '#6E967C',
+    muscleFuture: '#45554C'
+  },
+  {
+    id: 'deep-ocean',
+    name: 'Deep Ocean',
+    description: 'Deep navy with muted steel blue.',
+    bg: '#0B1118',
+    surface: '#111B26',
+    elevated: '#19283A',
+    border: '#2C435B',
+    text: '#EDF4FA',
+    secondary: '#9EADBA',
+    accent: '#79A9D1',
+    accentStrong: '#4D759D',
+    success: '#7CB39C',
+    warning: '#D4AA72',
+    danger: '#C97878',
+    muscleCurrent: '#79A9D1',
+    muscleCompleted: '#7CB39C',
+    muscleFuture: '#40566B'
+  },
+  {
+    id: 'plum-copper',
+    name: 'Plum Copper',
+    description: 'Dark plum with muted rose and copper.',
+    bg: '#120E14',
+    surface: '#1B151E',
+    elevated: '#271C2B',
+    border: '#443047',
+    text: '#F6EEF5',
+    secondary: '#B5A4B3',
+    accent: '#B985A7',
+    accentStrong: '#8A5E81',
+    secondaryAccent: '#B97755',
+    success: '#84B19C',
+    warning: '#D29A70',
+    danger: '#C77680',
+    muscleCurrent: '#C092B5',
+    muscleCompleted: '#84B19C',
+    muscleFuture: '#5A455C'
+  },
+  {
+    id: 'pearl-sage',
+    name: 'Pearl Sage',
+    description: 'Warm pearl surfaces with calm sage contrast.',
+    bg: '#F3F0EA',
+    surface: '#FCFBF8',
+    elevated: '#FFFFFF',
+    border: '#D8D1C6',
+    text: '#202521',
+    secondary: '#6E776F',
+    accent: '#738D7B',
+    accentStrong: '#526B59',
+    secondaryAccent: '#A8875B',
+    success: '#648B70',
+    warning: '#B47C48',
+    danger: '#A85F62',
+    muscleCurrent: '#738D7B',
+    muscleCompleted: '#A8875B',
+    muscleFuture: '#C8CEC8',
+    light: true
   }
+];
 
-  const base = mix([4, 5, 6], family.dark, shade.depth);
-  const secondary = mix([14, 15, 17], family.mid, shade.depth);
-  const surface = mix([22, 22, 24], family.mid, shade.depth);
-  const elevated = mix([42, 42, 45], family.mid, shade.depth);
+export const themeDefinitions: ThemeDefinition[] = seeds.map((seed) => ({
+  id: seed.id,
+  name: seed.name,
+  description: seed.description,
+  light: Boolean(seed.light),
+  preview: [seed.bg, seed.surface, seed.text, seed.accent, seed.muscleCompleted],
+  tokens: createTokens(seed)
+}));
+
+export const defaultThemeId: ThemeId = 'graphite-gold';
+
+export function normalizeThemeId(value: unknown): ThemeId {
+  if (themeDefinitions.some((theme) => theme.id === value)) return value as ThemeId;
+  return migrateOldTheme(value);
+}
+
+export function migrateOldTheme(value: unknown): ThemeId {
+  const normalized = String(value ?? '').toLowerCase();
+  if (normalized.includes('olive') || normalized.includes('forest')) return 'forest-stone';
+  if (normalized.includes('blue') || normalized.includes('ocean')) return 'deep-ocean';
+  if (normalized.includes('lavender') || normalized.includes('cocoa') || normalized.includes('plum')) return 'plum-copper';
+  if (normalized.includes('pearl') || normalized.includes('monochrome')) return 'pearl-sage';
+  return 'graphite-gold';
+}
+
+export function getThemeDefinition(themeId: unknown): ThemeDefinition {
+  const id = normalizeThemeId(themeId);
+  return themeDefinitions.find((theme) => theme.id === id) ?? themeDefinitions[0];
+}
+
+export function getThemeCssVariables(themeId: unknown) {
+  return getThemeDefinition(themeId).tokens;
+}
+
+function createTokens(seed: ThemeSeed): ThemeTokens {
+  const secondaryAccent = seed.secondaryAccent ?? seed.accentStrong;
+  const subtleSurface = seed.light ? '#F7F5F0' : `color-mix(in srgb, ${seed.surface} 84%, ${seed.elevated})`;
+  const muted = seed.light
+    ? `color-mix(in srgb, ${seed.secondary} 78%, ${seed.bg})`
+    : `color-mix(in srgb, ${seed.secondary} 78%, ${seed.bg})`;
 
   return {
-    '--background-primary': hex(base),
-    '--background-secondary': hex(secondary),
-    '--surface-primary': rgba(surface, 0.82 + shade.depth * 0.1),
-    '--surface-secondary': rgba(mix(surface, elevated, 0.42), 0.64),
-    '--surface-elevated': rgba(elevated, 0.78),
-    '--text-primary': hex(mix([255, 252, 246], family.light, 0.08)),
-    '--text-secondary': hex(mix([204, 198, 188], family.light, 0.12)),
-    '--text-muted': hex(mix([143, 137, 128], family.mid, 0.16)),
-    '--accent-primary': hex(family.accent),
-    '--accent-secondary': hex(family.accentSecondary),
-    '--muscle-current': rgba(family.accent, 0.64 + shade.glow),
-    '--muscle-completed': rgba(family.completed, 0.76 + shade.glow * 0.25),
-    '--muscle-future': rgba(mix([118, 113, 106], family.mid, 0.24), 0.22),
-    '--success': hex(family.success),
-    '--warning': hex(family.warning),
-    '--danger': hex(family.danger),
-    '--border-subtle': 'rgba(255, 255, 255, 0.12)',
-    '--shadow-soft': '0 22px 70px rgba(0, 0, 0, 0.36)'
+    '--bg': seed.bg,
+    '--surface': seed.surface,
+    '--surface-elevated-raw': seed.elevated,
+    '--border': seed.border,
+    '--text-primary-raw': seed.text,
+    '--text-secondary-raw': seed.secondary,
+    '--accent': seed.accent,
+    '--accent-strong': seed.accentStrong,
+    '--secondary-accent': secondaryAccent,
+    '--background-primary': seed.bg,
+    '--background-secondary': subtleSurface,
+    '--surface-primary': seed.surface,
+    '--surface-secondary': subtleSurface,
+    '--surface-elevated': seed.elevated,
+    '--text-primary': seed.text,
+    '--text-secondary': seed.secondary,
+    '--text-muted': muted,
+    '--accent-primary': seed.accent,
+    '--accent-secondary': secondaryAccent,
+    '--muscle-current': seed.muscleCurrent,
+    '--muscle-completed': seed.muscleCompleted,
+    '--muscle-future': seed.muscleFuture,
+    '--muscle-ready': seed.success,
+    '--muscle-recovering': seed.warning,
+    '--muscle-fatigued': seed.danger,
+    '--muscle-scheduled': seed.accent,
+    '--muscle-unknown': seed.muscleFuture,
+    '--success': seed.success,
+    '--warning': seed.warning,
+    '--danger': seed.danger,
+    '--border-subtle': seed.border,
+    '--shadow-soft': seed.light ? '0 18px 50px rgba(47, 52, 48, 0.12)' : '0 20px 56px rgba(0, 0, 0, 0.34)'
   };
-}
-
-function mix(first: Rgb, second: Rgb, amount: number): Rgb {
-  return [
-    Math.round(first[0] + (second[0] - first[0]) * amount),
-    Math.round(first[1] + (second[1] - first[1]) * amount),
-    Math.round(first[2] + (second[2] - first[2]) * amount)
-  ];
-}
-
-function hex(rgb: Rgb) {
-  return `#${rgb.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
-}
-
-function rgba(rgb: Rgb, alpha: number) {
-  return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha.toFixed(2)})`;
 }

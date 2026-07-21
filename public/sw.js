@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'gym-companion-v13';
+const CACHE_VERSION = 'gym-companion-v30';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const APP_SHELL = [

@@ -15,8 +15,10 @@ import {
 } from './data/defaults';
 import { migrateProgressPhotos } from './domain/progress';
 import { reportWorkoutPlanValidation } from './domain/exerciseValidation';
+import { getActivePlan, getTodayPlanDay } from './domain/v3';
 import { createActiveWorkout, getWorkoutStreak, migrateCompletedWorkouts, normalizeActiveWorkout } from './domain/workout';
 import { useLocalStorage } from './hooks/useLocalStorage';
+import { migrateV3Data, V3_STORAGE_KEY } from './data/v3Defaults';
 import { activateWaitingServiceWorker } from './pwa';
 import type { ServiceWorkerUpdateDetail } from './pwa';
 import type {
@@ -26,7 +28,8 @@ import type {
   Page,
   PersonalRecord,
   ProgressPhoto,
-  Settings
+  Settings,
+  GymCompanionV3Data
 } from './types';
 
 export default function App() {
@@ -47,6 +50,14 @@ export default function App() {
   );
   const [records, setRecords] = useLocalStorage<PersonalRecord[]>('mgc.strengthRecords.v2', defaultRecords);
   const [storedSettings, setSettings] = useLocalStorage<Settings>('mgc.settings', defaultSettings);
+  const [v3Data, setV3Data] = useLocalStorage<GymCompanionV3Data>(
+    V3_STORAGE_KEY,
+    migrateV3Data(
+      readStored(V3_STORAGE_KEY, undefined),
+      normalizeSettings(readStored('mgc.settings', defaultSettings)),
+      readStored('mgc.metrics', defaultMetrics)
+    )
+  );
 
   const settings = useMemo(() => normalizeSettings(storedSettings), [storedSettings]);
   const safeActiveWorkout = useMemo(() => normalizeActiveWorkout(activeWorkout), [activeWorkout]);
@@ -56,11 +67,20 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [page]);
+
+  useEffect(() => {
     const normalized = normalizeSettings(storedSettings);
     if (JSON.stringify(normalized) !== JSON.stringify(storedSettings)) {
       setSettings(normalized);
     }
   }, [setSettings, storedSettings]);
+
+  useEffect(() => {
+    const migrated = migrateV3Data(v3Data, settings, metrics);
+    if (JSON.stringify(migrated) !== JSON.stringify(v3Data)) setV3Data(migrated);
+  }, [metrics, setV3Data, settings, v3Data]);
 
   useEffect(() => {
     const migratedPhotos = migrateProgressPhotos(photos);
@@ -96,7 +116,10 @@ export default function App() {
   const streak = useMemo(() => getWorkoutStreak(workoutHistory), [workoutHistory]);
 
   function startWorkout() {
-    setActiveWorkout((current) => normalizeActiveWorkout(current) ?? createActiveWorkout(settings.mode, settings.restTimerSeconds, records));
+    const planDay = getTodayPlanDay(getActivePlan(v3Data));
+    setActiveWorkout((current) =>
+      normalizeActiveWorkout(current) ?? createActiveWorkout(settings.mode, settings.restTimerSeconds, records, planDay, v3Data.exerciseNotes)
+    );
     setPage('workout');
   }
 
@@ -121,6 +144,8 @@ export default function App() {
           startWorkout={startWorkout}
           streak={streak}
           workoutHistory={workoutHistory}
+          v3Data={v3Data}
+          setV3Data={setV3Data}
         />
       )}
       {page === 'workout' && (
@@ -133,6 +158,9 @@ export default function App() {
           setRecords={setRecords}
           setWorkoutHistory={setWorkoutHistory}
           startWorkout={startWorkout}
+          workoutHistory={workoutHistory}
+          v3Data={v3Data}
+          setV3Data={setV3Data}
         />
       )}
       {page === 'progress' && (
@@ -144,6 +172,8 @@ export default function App() {
           setPhotos={setPhotos}
           settings={settings}
           workoutHistory={workoutHistory}
+          v3Data={v3Data}
+          setV3Data={setV3Data}
         />
       )}
       {page === 'settings' && (
@@ -161,6 +191,8 @@ export default function App() {
           setWorkoutHistory={setWorkoutHistory}
           settings={settings}
           workoutHistory={workoutHistory}
+          v3Data={v3Data}
+          setV3Data={setV3Data}
         />
       )}
     </Layout>

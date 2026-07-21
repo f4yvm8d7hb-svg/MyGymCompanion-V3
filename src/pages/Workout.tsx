@@ -7,15 +7,20 @@ import {
   Info,
   Pause,
   Play,
+  RefreshCw,
   SkipForward,
   TimerReset,
   Trophy,
-  Undo2
+  Undo2,
+  X
 } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import MuscleBodyMap from '../components/MuscleBodyMap';
+import ExerciseLibrary from '../components/ExerciseLibrary';
+import PlanBuilder from '../components/PlanBuilder';
 import { getExerciseMedia } from '../data/machineImages';
 import { workoutSequence } from '../data/workoutPlan';
 import {
@@ -36,10 +41,22 @@ import {
   updateSetDraftInWorkout
 } from '../domain/workout';
 import { getPreviousResult } from '../domain/records';
+import {
+  getActivePlan,
+  getCompatibleExercises,
+  completedSetVolume,
+  estimateOneRepMax,
+  getOverloadSuggestion,
+  getPreviousPerformance,
+  replaceExerciseInPlan,
+  replaceExerciseToday,
+  skipExerciseToday
+} from '../domain/v3';
 import type {
   ActiveWorkout,
   CompletedWorkout,
   FocusGroupId,
+  GymCompanionV3Data,
   Page,
   PersonalRecord,
   Settings,
@@ -56,9 +73,13 @@ type WorkoutProps = {
   setRecords: Dispatch<SetStateAction<PersonalRecord[]>>;
   setWorkoutHistory: Dispatch<SetStateAction<CompletedWorkout[]>>;
   startWorkout: () => void;
+  workoutHistory: CompletedWorkout[];
+  v3Data: GymCompanionV3Data;
+  setV3Data: Dispatch<SetStateAction<GymCompanionV3Data>>;
 };
 
 type WorkoutView = 'map' | 'group' | 'exercise' | 'summary';
+type WorkoutSection = 'today' | 'plan' | 'exercises';
 
 function ExercisePhotoPair({
   exerciseId,
@@ -113,12 +134,17 @@ export default function Workout({
   setPage,
   setRecords,
   setWorkoutHistory,
-  startWorkout
+  startWorkout,
+  workoutHistory,
+  v3Data,
+  setV3Data
 }: WorkoutProps) {
+  const [section, setSection] = useState<WorkoutSection>('today');
   const currentGroup = activeWorkout ? getCurrentGroup(activeWorkout) : undefined;
   const [view, setView] = useState<WorkoutView>('map');
   const [selectedGroupId, setSelectedGroupId] = useState<FocusGroupId>(currentGroup?.id ?? 'legs');
   const [selectedExerciseId, setSelectedExerciseId] = useState<string | undefined>(activeWorkout?.currentExerciseId);
+  const [replacementTargetId, setReplacementTargetId] = useState<string>();
   const [, setTimerTick] = useState(0);
 
   useEffect(() => {
@@ -209,7 +235,7 @@ export default function Workout({
         reps: currentSet.reps,
         weight: currentSet.weight
       }),
-      restTimer: startRestTimer(settings.restTimerSeconds, exercise.id)
+      restTimer: startRestTimer(exercise.restSeconds ?? settings.restTimerSeconds, exercise.id)
     }));
   }
 
@@ -231,8 +257,8 @@ export default function Workout({
 
   function finishGroup(group: WorkoutMuscleGroup) {
     updateWorkout((workout) => completeMuscleGroup(workout, group.id));
-    const index = workoutSequence.findIndex((item) => item.id === group.id);
-    const next = workoutSequence[index + 1];
+    const index = activeWorkout?.groups.findIndex((item) => item.id === group.id) ?? -1;
+    const next = activeWorkout?.groups[index + 1];
     setSelectedGroupId(next?.id ?? group.id);
     setSelectedExerciseId(undefined);
     setView(next ? 'map' : 'summary');
@@ -264,11 +290,72 @@ export default function Workout({
   }
 
   function resetTimer() {
-    updateWorkout((workout) => ({ ...workout, restTimer: resetRestTimer(settings.restTimerSeconds) }));
+    const exercise = activeWorkout ? getExercise(activeWorkout, selectedExerciseId) : undefined;
+    updateWorkout((workout) => ({ ...workout, restTimer: resetRestTimer(exercise?.restSeconds ?? settings.restTimerSeconds) }));
+  }
+
+  function skipExercise(exercise: WorkoutExercise) {
+    updateWorkout((workout) => skipExerciseToday(workout, exercise.id));
+    setSelectedExerciseId(undefined);
+    setView('group');
+  }
+
+  function applyReplacement(replacementId: string, permanent: boolean) {
+    if (!activeWorkout || !replacementTargetId) return;
+    const target = getExercise(activeWorkout, replacementTargetId);
+    if (!target) return;
+    updateWorkout((workout) => replaceExerciseToday(workout, replacementTargetId, replacementId));
+    if (permanent) {
+      const activePlan = getActivePlan(v3Data);
+      const planExercise = activePlan?.days.flatMap((day) => day.exercises).find((item) => item.exerciseId === target.templateId);
+      if (activePlan && planExercise) setV3Data((current) => replaceExerciseInPlan(current, activePlan.id, planExercise.id, replacementId));
+    }
+    setReplacementTargetId(undefined);
+  }
+
+  function updateExerciseNote(exercise: WorkoutExercise, note: string) {
+    updateWorkout((workout) => ({
+      ...workout,
+      groups: workout.groups.map((group) => ({
+        ...group,
+        exercises: group.exercises.map((item) => item.id === exercise.id ? { ...item, note } : item)
+      }))
+    }));
+    setV3Data((current) => ({ ...current, exerciseNotes: { ...current.exerciseNotes, [exercise.templateId]: note }, updatedAt: new Date().toISOString() }));
+  }
+
+  const replacementTarget = activeWorkout ? getExercise(activeWorkout, replacementTargetId) : undefined;
+  const replacementOptions = replacementTarget
+    ? getCompatibleExercises(replacementTarget.templateId, settings.availableEquipment, v3Data.exercisePreferences)
+    : [];
+
+  function renderToday(content: ReactNode) {
+    return (
+      <div className="stack workout-section-screen">
+        <WorkoutSectionNav section={section} setSection={setSection} />
+        {content}
+        {replacementTarget && (
+          <ExerciseReplacementSheet
+            exercise={replacementTarget}
+            onClose={() => setReplacementTargetId(undefined)}
+            onReplace={applyReplacement}
+            options={replacementOptions}
+          />
+        )}
+      </div>
+    );
+  }
+
+  if (section === 'plan') {
+    return <div className="stack workout-section-screen"><WorkoutSectionNav section={section} setSection={setSection} /><PlanBuilder data={v3Data} setData={setV3Data} /></div>;
+  }
+
+  if (section === 'exercises') {
+    return <div className="stack workout-section-screen"><WorkoutSectionNav section={section} setSection={setSection} /><ExerciseLibrary data={v3Data} history={workoutHistory} setData={setV3Data} /></div>;
   }
 
   if (!activeWorkout) {
-    return (
+    return renderToday(
       <div className="stack workout-start-screen">
         <section className="primary-workout-card">
           <div className="primary-workout-copy">
@@ -309,7 +396,7 @@ export default function Workout({
   }
 
   if (view === 'summary') {
-    return (
+    return renderToday(
       <WorkoutSummaryView
         activeWorkout={activeWorkout}
         mode={settings.mode}
@@ -320,7 +407,7 @@ export default function Workout({
   }
 
   if (view === 'exercise' && selectedExercise && selectedGroup) {
-    return (
+    return renderToday(
       <ExerciseExecution
         exercise={selectedExercise}
         group={selectedGroup}
@@ -332,7 +419,15 @@ export default function Workout({
         onResumeTimer={resumeTimer}
         onPauseTimer={pauseTimer}
         onUndo={() => undoLastSet(selectedExercise)}
+        onNoteChange={(note) => updateExerciseNote(selectedExercise, note)}
         onUpdateSet={updateCurrentSet}
+        overloadSuggestion={getOverloadSuggestion(
+          workoutHistory,
+          selectedExercise.templateId,
+          selectedExercise.repMax ?? selectedExercise.sets[0]?.targetReps ?? 10,
+          selectedExercise.minimumIncrementKg ?? 2.5
+        )}
+        previousPerformance={getPreviousPerformance(workoutHistory, selectedExercise.templateId)}
         previousRecord={getPreviousResult(records, selectedExercise.name)}
         restRemaining={getRestTimerRemaining(activeWorkout.restTimer)}
         restTimer={activeWorkout.restTimer}
@@ -342,20 +437,23 @@ export default function Workout({
   }
 
   if (view === 'group' && selectedGroup) {
-    return (
+    return renderToday(
       <MuscleGroupDetail
         group={selectedGroup}
         mode={settings.mode}
         onBack={() => setView('map')}
         onCompleteGroup={() => finishGroup(selectedGroup)}
         onOpenExercise={openExercise}
+        onReplace={(exercise) => setReplacementTargetId(exercise.id)}
+        onSkip={skipExercise}
         records={records}
+        workoutHistory={workoutHistory}
         unit={settings.unit}
       />
     );
   }
 
-  return (
+  return renderToday(
     <div className="stack workout-map-screen">
       <section className="live-workout">
         <div className="live-workout-copy">
@@ -398,9 +496,12 @@ export default function Workout({
           mode={settings.mode}
           onCompleteGroup={() => finishGroup(visibleWorkoutGroup)}
           onOpenExercise={openExercise}
+          onReplace={(exercise) => setReplacementTargetId(exercise.id)}
+          onSkip={skipExercise}
           records={records}
           showBackLink={false}
           unit={settings.unit}
+          workoutHistory={workoutHistory}
         />
       )}
 
@@ -471,20 +572,26 @@ function MuscleGroupDetail({
   onBack,
   onCompleteGroup,
   onOpenExercise,
+  onReplace,
+  onSkip,
   records,
   showBackLink = true,
-  unit
+  unit,
+  workoutHistory
 }: {
   group: WorkoutMuscleGroup;
   mode: Settings['mode'];
   onBack?: () => void;
   onCompleteGroup: () => void;
   onOpenExercise: (exercise: WorkoutExercise) => void;
+  onReplace: (exercise: WorkoutExercise) => void;
+  onSkip: (exercise: WorkoutExercise) => void;
   records: PersonalRecord[];
   showBackLink?: boolean;
   unit: Settings['unit'];
+  workoutHistory: CompletedWorkout[];
 }) {
-  const complete = group.exercises.every((exercise) => exercise.completed);
+  const complete = group.exercises.every((exercise) => exercise.completed || exercise.skipped);
 
   return (
     <div className="stack group-detail-screen">
@@ -507,10 +614,10 @@ function MuscleGroupDetail({
       <div className="exercise-list">
         {group.exercises.map((exercise) => {
           const completedSets = exercise.sets.filter((set) => set.done).length;
-          const previous = getPreviousResult(records, exercise.name);
+          const previous = getPreviousPerformance(workoutHistory, exercise.templateId);
 
           return (
-            <article className={exercise.completed ? 'exercise-list-card complete' : 'exercise-list-card'} key={exercise.id}>
+            <article className={exercise.completed ? 'exercise-list-card complete' : exercise.skipped ? 'exercise-list-card skipped' : 'exercise-list-card'} key={exercise.id}>
               <ExercisePhotoPair
                 exerciseId={exercise.templateId}
                 exerciseName={exercise.name}
@@ -520,23 +627,18 @@ function MuscleGroupDetail({
                 <span>{exercise.machine}</span>
                 <h3>{exercise.name}</h3>
                 <p>{exercise.targetMuscles.join(' / ')}</p>
-                <small>
-                  {completedSets} of {exercise.sets.length} sets · target {exercise.sets[0]?.targetReps ?? 10} reps
-                </small>
+                <small>{exercise.skipped ? 'Skipped for this workout' : `${completedSets} of ${exercise.sets.length} sets · target ${exercise.repMin ?? exercise.sets[0]?.targetReps ?? 10}-${exercise.repMax ?? exercise.sets[0]?.targetReps ?? 10} reps`}</small>
                 {mode === 'professional' && (
-                  <small>
-                    Previous:{' '}
-                    {previous
-                      ? `${previous.currentWeight} ${unit} · ${
-                          previous.history.length > 0 ? previous.history[previous.history.length - 1]?.reps ?? '-' : '-'
-                        } reps`
-                      : 'No previous result'}
-                  </small>
+                  <small>Previous: {previous ? `${previous.sets} sets · ${previous.weight ?? '-'} ${unit} · ${previous.reps.join(', ')} reps` : 'No previous result'}</small>
                 )}
               </div>
-              <button className="secondary-action" onClick={() => onOpenExercise(exercise)} type="button">
-                {exercise.completed ? 'Review' : completedSets > 0 ? 'Continue' : 'Begin'}
-              </button>
+              <div className="exercise-card-actions">
+                <button className="secondary-action" disabled={exercise.skipped} onClick={() => onOpenExercise(exercise)} type="button">
+                  {exercise.skipped ? 'Skipped Today' : exercise.completed ? 'Review' : completedSets > 0 ? 'Continue' : 'Begin'}
+                </button>
+                {!exercise.completed && !exercise.skipped && <button className="text-action" onClick={() => onReplace(exercise)} type="button"><RefreshCw size={15} />Replace Exercise</button>}
+                {!exercise.completed && !exercise.skipped && <button className="text-action" onClick={() => onSkip(exercise)} type="button"><SkipForward size={15} />Skip Today</button>}
+              </div>
             </article>
           );
         })}
@@ -569,7 +671,10 @@ function ExerciseExecution({
   onResetTimer,
   onResumeTimer,
   onUndo,
+  onNoteChange,
   onUpdateSet,
+  overloadSuggestion,
+  previousPerformance,
   previousRecord,
   restRemaining,
   restTimer,
@@ -585,7 +690,10 @@ function ExerciseExecution({
   onResetTimer: () => void;
   onResumeTimer: () => void;
   onUndo: () => void;
+  onNoteChange: (note: string) => void;
   onUpdateSet: (exercise: WorkoutExercise, reps?: number, weight?: number) => void;
+  overloadSuggestion?: ReturnType<typeof getOverloadSuggestion>;
+  previousPerformance?: ReturnType<typeof getPreviousPerformance>;
   previousRecord?: PersonalRecord;
   restRemaining: number;
   restTimer: ActiveWorkout['restTimer'];
@@ -595,6 +703,7 @@ function ExerciseExecution({
   const completedSets = exercise.sets.filter((set) => set.done).length;
   const complete = exercise.sets.every((set) => set.done);
   const previousPoint = previousRecord?.history.length ? previousRecord.history[previousRecord.history.length - 1] : undefined;
+  const achievedRecord = hasNewRecord(exercise, previousRecord);
 
   return (
     <div className="stack exercise-execution-screen">
@@ -659,14 +768,35 @@ function ExerciseExecution({
             <div>
               <span>Previous Result</span>
               <strong>
-                {previousRecord
-                  ? `${previousRecord.currentWeight} ${unit} · ${previousPoint?.reps ?? '-'} reps`
+                {previousPerformance
+                  ? `${previousPerformance.weight ?? '-'} ${unit} / ${previousPerformance.reps.join(', ')} reps`
                   : 'No previous result'}
               </strong>
-              <small>{previousRecord ? `Best: ${previousRecord.bestWeight} ${unit}` : 'Your first result will be saved here.'}</small>
+              <small>
+                {previousRecord
+                  ? `Best: ${previousRecord.bestWeight} ${unit}`
+                  : previousPerformance
+                    ? 'Last completed session'
+                    : 'Your first result will be saved here.'}
+              </small>
             </div>
           </section>
         )}
+
+        {mode === 'professional' && overloadSuggestion && currentSet && (
+          <section className="overload-suggestion" data-testid="overload-suggestion">
+            <div><span>Suggested today</span><strong>{overloadSuggestion.suggestedWeight} {unit}</strong><p>{overloadSuggestion.reason}</p></div>
+            <div className="inline-actions">
+              <button className="secondary-action" onClick={() => onUpdateSet(exercise, undefined, overloadSuggestion.suggestedWeight)} type="button">Use suggestion</button>
+              <button className="text-action" onClick={() => onUpdateSet(exercise, undefined, overloadSuggestion.previousWeight)} type="button">Keep previous</button>
+              <button className="text-action" onClick={() => document.getElementById(`weight-${exercise.id}`)?.focus()} type="button">Enter manually</button>
+            </div>
+          </section>
+        )}
+
+        {achievedRecord && <div className="calm-record-notice" role="status"><Trophy size={17} />New personal record</div>}
+
+        <label className="exercise-note">Exercise note<textarea maxLength={240} onChange={(event) => onNoteChange(event.target.value)} placeholder="Seat position, grip, or cue for next time" value={exercise.note ?? ''} /></label>
 
         <section className="set-execution">
           {currentSet ? (
@@ -692,6 +822,7 @@ function ExerciseExecution({
                   <label>
                     Weight ({unit})
                     <input
+                      id={`weight-${exercise.id}`}
                       inputMode="decimal"
                       min={0}
                       onChange={(event) => onUpdateSet(exercise, undefined, Number(event.target.value))}
@@ -812,6 +943,67 @@ function SummaryMetric({ icon, label, value }: { icon?: ReactNode; label: string
   );
 }
 
+function WorkoutSectionNav({ section, setSection }: { section: WorkoutSection; setSection: (section: WorkoutSection) => void }) {
+  return (
+    <nav className="workout-section-nav" aria-label="Workout sections">
+      {(['today', 'plan', 'exercises'] as WorkoutSection[]).map((item) => (
+        <button aria-current={section === item ? 'page' : undefined} className={section === item ? 'active' : ''} key={item} onClick={() => setSection(item)} type="button">
+          {item === 'today' ? 'Today' : item === 'plan' ? 'Plan' : 'Exercises'}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+function ExerciseReplacementSheet({ exercise, onClose, onReplace, options }: {
+  exercise: WorkoutExercise;
+  onClose: () => void;
+  onReplace: (replacementId: string, permanent: boolean) => void;
+  options: ReturnType<typeof getCompatibleExercises>;
+}) {
+  return createPortal(
+    <div className="modal-backdrop" role="presentation">
+      <section aria-label={`Replace ${exercise.name}`} aria-modal="true" className="sheet replacement-sheet" role="dialog">
+        <button className="sheet-close" aria-label="Close exercise replacement" onClick={onClose} type="button"><X size={19} /></button>
+        <div><p className="eyebrow">Replace Exercise</p><h2>{exercise.name}</h2><p>Compatible exercises use the same primary muscle group, available equipment, and your avoid list.</p></div>
+        {options.length === 0 ? (
+          <div className="empty-state"><strong>No compatible replacement</strong><p>Adjust available equipment or allowed exercises in Profile.</p></div>
+        ) : (
+          <div className="replacement-list">
+            {options.map((option) => {
+              const media = getExerciseMedia(option.id);
+              return (
+                <article key={option.id}>
+                  {media && <img alt={`${option.name} start position`} src={media.start.path} />}
+                  <div><strong>{option.name}</strong><span>{option.targetMuscles.join(' / ')}</span></div>
+                  <button className="secondary-action" onClick={() => onReplace(option.id, false)} type="button">Replace today only</button>
+                  <button className="text-action" onClick={() => onReplace(option.id, true)} type="button">Replace in future plan</button>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>,
+    document.querySelector('.app-root') ?? document.body
+  );
+}
+
 function formatTimer(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+function hasNewRecord(exercise: WorkoutExercise, previous?: PersonalRecord) {
+  const completed = exercise.sets.filter((set) => set.done && typeof set.weight === 'number');
+  if (completed.length === 0) return false;
+  if (!previous) return true;
+  const heaviest = Math.max(...completed.map((set) => set.weight ?? 0));
+  const bestRepsAtHeaviest = Math.max(...completed.filter((set) => set.weight === heaviest).map((set) => set.reps));
+  const bestEstimated = Math.max(...completed.map((set) => estimateOneRepMax(set.weight ?? 0, set.reps)));
+  const previousEstimated = Math.max(0, ...previous.history.map((point) => estimateOneRepMax(point.weight, point.reps ?? 0)));
+  const previousVolume = Math.max(0, ...previous.history.map((point) => point.volume ?? point.weight * Math.max(1, point.reps ?? 1)));
+  return heaviest > previous.bestWeight ||
+    (heaviest === previous.bestWeight && bestRepsAtHeaviest > (previous.bestReps ?? 0)) ||
+    bestEstimated > previousEstimated ||
+    completedSetVolume(exercise) > previousVolume;
 }

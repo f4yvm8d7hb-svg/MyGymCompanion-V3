@@ -20,7 +20,11 @@ export default function BottomNav({ page, setPage }: BottomNavProps) {
         <button
           key={id}
           className={page === id ? 'nav-item active' : 'nav-item'}
-          onClick={() => setPage(id)}
+          onClick={() => {
+            setPage(id);
+            window.scrollTo(0, 0);
+            window.setTimeout(() => window.scrollTo(0, 0), 0);
+          }}
           type="button"
           aria-current={page === id ? 'page' : undefined}
           title={label}

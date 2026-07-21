@@ -2,9 +2,11 @@ export type Page = 'dashboard' | 'workout' | 'progress' | 'settings';
 
 export type AppMode = 'simple' | 'professional';
 
-export type ThemeFamily = 'champagne' | 'olive' | 'forest' | 'blue' | 'lavender' | 'cocoa' | 'graphite' | 'pearl';
+export type ThemeId = 'graphite-gold' | 'forest-stone' | 'deep-ocean' | 'plum-copper' | 'pearl-sage';
 
-export type ThemeShade = 'dark' | 'deep' | 'balanced' | 'light';
+export type EquipmentId = 'machines' | 'cables' | 'dumbbells' | 'barbells' | 'smith-machine' | 'bodyweight';
+
+export type PrimaryGoal = 'fat-loss' | 'muscle-gain' | 'strength' | 'general-fitness' | 'maintain';
 
 export type FocusGroupId = 'legs' | 'chest' | 'back' | 'shoulders' | 'arms' | 'core';
 
@@ -52,11 +54,28 @@ export type WorkoutExercise = {
   instructions: ExerciseInstruction;
   sets: ExerciseSet[];
   completed: boolean;
+  skipped?: boolean;
+  note?: string;
+  replacedFromTemplateId?: string;
+  repMin?: number;
+  repMax?: number;
+  restSeconds?: number;
+  minimumIncrementKg?: number;
   startedAt?: string;
   completedAt?: string;
 };
 
-export type MuscleGroupStatus = 'future' | 'current' | 'available' | 'completed' | 'skipped';
+export type MuscleGroupStatus =
+  | 'future'
+  | 'current'
+  | 'available'
+  | 'completed'
+  | 'skipped'
+  | 'ready'
+  | 'recovering'
+  | 'fatigued'
+  | 'scheduled'
+  | 'unknown';
 
 export type WorkoutMuscleGroup = {
   id: FocusGroupId;
@@ -123,6 +142,21 @@ export type BodyMetric = {
   bodyFat?: number;
 };
 
+export type BodyMeasurement = {
+  id: string;
+  date: string;
+  weight?: number;
+  waist?: number;
+  chest?: number;
+  leftArm?: number;
+  rightArm?: number;
+  hips?: number;
+  leftThigh?: number;
+  rightThigh?: number;
+  leftCalf?: number;
+  rightCalf?: number;
+};
+
 export type ProgressPhoto = {
   id: string;
   date: string;
@@ -159,6 +193,78 @@ export type Settings = {
   restTimerSeconds: number;
   notifications: boolean;
   mode: AppMode;
-  themeFamily: ThemeFamily;
-  themeShade: ThemeShade;
+  themeId: ThemeId;
+  primaryGoal: PrimaryGoal;
+  preferredTrainingDays: number[];
+  preferredWorkoutDuration: number;
+  availableEquipment: EquipmentId[];
+};
+
+export type RecoveryStatus = 'ready' | 'recovering' | 'fatigued' | 'scheduled' | 'completed' | 'unknown';
+
+export type RecoveryOverride = 'automatic' | 'ready' | 'recovering' | 'fatigued';
+
+export type PlanExercise = {
+  id: string;
+  exerciseId: string;
+  sets: number;
+  repMin: number;
+  repMax: number;
+  restSeconds: number;
+  minimumIncrementKg: number;
+};
+
+export type PlanDay = {
+  id: string;
+  dayOfWeek: number;
+  name: string;
+  muscleGroups: FocusGroupId[];
+  exercises: PlanExercise[];
+};
+
+export type TrainingPlan = {
+  id: string;
+  name: string;
+  active: boolean;
+  archived: boolean;
+  templateId?: 'full-body-3' | 'upper-lower-4' | 'push-pull-legs';
+  days: PlanDay[];
+};
+
+export type NutritionEntry = {
+  id: string;
+  createdAt: string;
+  calories: number;
+  proteinGrams: number;
+  waterMl: number;
+  bodyWeightKg?: number;
+};
+
+export type NutritionDay = {
+  date: string;
+  entries: NutritionEntry[];
+};
+
+export type NutritionTargets = {
+  calories: number;
+  proteinGrams: number;
+  waterMl: number;
+};
+
+export type ExercisePreferences = {
+  favouriteExerciseIds: string[];
+  excludedExerciseIds: string[];
+};
+
+export type GymCompanionV3Data = {
+  schemaVersion: 3;
+  plans: TrainingPlan[];
+  activePlanId: string;
+  nutrition: NutritionDay[];
+  nutritionTargets: NutritionTargets;
+  recoveryOverrides: Partial<Record<FocusGroupId, RecoveryOverride>>;
+  measurements: BodyMeasurement[];
+  exercisePreferences: ExercisePreferences;
+  exerciseNotes: Record<string, string>;
+  updatedAt: string;
 };

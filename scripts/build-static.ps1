@@ -40,11 +40,13 @@ if ($LASTEXITCODE -ne 0) {
   exit $LASTEXITCODE
 }
 
+$scriptHash = (Get-FileHash -LiteralPath (Join-Path $assetsDir 'main.js') -Algorithm SHA256).Hash.Substring(0, 12).ToLowerInvariant()
+$styleHash = (Get-FileHash -LiteralPath (Join-Path $assetsDir 'main.css') -Algorithm SHA256).Hash.Substring(0, 12).ToLowerInvariant()
 $index = Get-Content -LiteralPath (Join-Path $projectRoot 'index.html') -Raw
-$replacement = @'
-    <link rel="stylesheet" href="/assets/main.css" />
-    <script type="module" src="/assets/main.js"></script>
-'@
+$replacement = @"
+    <link rel="stylesheet" href="/assets/main.css?v=$styleHash" />
+    <script type="module" src="/assets/main.js?v=$scriptHash"></script>
+"@
 $index = $index -replace '    <script type="module" src="/src/main\.tsx"></script>', $replacement.TrimEnd()
 Set-Content -LiteralPath (Join-Path $distDir 'index.html') -Value $index -Encoding UTF8
 

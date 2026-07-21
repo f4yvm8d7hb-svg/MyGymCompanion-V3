@@ -2,7 +2,7 @@ const releaseYear = 2026;
 
 export const appMetadata = {
   appName: 'Gym Companion',
-  appVersion: '2.0',
+  appVersion: '3.0',
   buildNumber: '',
   developerName: 'Sergii Shymanskyi',
   developerRole: 'Independent Developer',

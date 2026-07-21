@@ -7,7 +7,7 @@ const expectedTargetTerms: Record<FocusGroupId, string[]> = {
   back: ['lat', 'back', 'row', 'trap'],
   chest: ['chest', 'pec'],
   core: ['abs', 'oblique', 'core'],
-  legs: ['quadriceps', 'hamstring', 'glute', 'calf', 'leg'],
+  legs: ['quadriceps', 'hamstring', 'glute', 'calf', 'calves', 'leg'],
   shoulders: ['shoulder', 'delt', 'trap']
 };
 
